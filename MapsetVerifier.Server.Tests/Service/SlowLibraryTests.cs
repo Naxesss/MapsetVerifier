@@ -60,10 +60,16 @@ public sealed class SlowLibraryTests : IDisposable
 
         Assert.Equal(["0", "1", "2"], Titles(Get()));
 
-        // Only those taking over a second are.
+        // Only those taking over a second are. Reading the folder can start late on a busy machine,
+        // so wait for it to be named instead of sleeping for a fixed time.
         Assert.Empty(Get().ScanWarning!.Value.SlowFolders);
-        Thread.Sleep(1100);
         var page = Get();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!page.ScanWarning!.Value.SlowFolders.Any() && waited.Elapsed.TotalSeconds < 10)
+        {
+            Thread.Sleep(100);
+            page = Get();
+        }
         Assert.Equal("1", Assert.Single(page.ScanWarning!.Value.SlowFolders).Folder);
         Assert.True(page.ScanWarning.Value.SlowFolders.First().Seconds >= 1);
 
