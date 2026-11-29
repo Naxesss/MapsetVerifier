@@ -230,6 +230,11 @@ namespace MapsetVerifier.Parser.Objects
             return Beatmaps.FirstOrDefault()?.GeneralSettings.audioFileName ?? null;
         }
 
+        private static readonly HashSet<string> HitSoundExtensions = new(
+            [".wav", ".mp3", ".ogg"],
+            StringComparer.OrdinalIgnoreCase
+        );
+
         /// <summary> Returns the given path up to the first dot of its file name. </summary>
         private static string WithoutExtensions(string relativePath)
         {
@@ -252,6 +257,10 @@ namespace MapsetVerifier.Parser.Objects
 
             foreach (var filePath in SongFilePaths)
             {
+                // The game only loads hit sounds of these formats, so a "normal-hitnormal.wav2" never replaces the .wav.
+                if (!HitSoundExtensions.Contains(Path.GetExtension(filePath)))
+                    continue;
+
                 var path = PathStatic.RelativePath(filePath, SongPath);
                 var name = WithoutExtensions(path);
 
