@@ -100,18 +100,14 @@ function DynamicRange({ data }: DynamicRangeProps) {
         </Text>
       )}
       {data.clippingDetected && data.clippingMarkers?.length > 0 && (
-        <Group gap="md" mt="xs">
-          <Group gap="xs">
-            <Box w={2} h={12} bg="red.5" />
-            <Text size="xs" c="dimmed">
-              Clipping at:{' '}
-              {data.clippingMarkers
-                .slice(0, 5)
-                .map((m: ClippingMarker) => `${(m.timeMs / 1000).toFixed(1)}s`)
-                .join(', ')}
-              {data.clippingMarkers.length > 5 ? 'â€¦' : ''}
-            </Text>
-          </Group>
+        <Group gap="xs" mt="xs" wrap="nowrap">
+          <Box w={2} h={12} bg="red.5" style={{ flexShrink: 0 }} />
+          <Text size="xs" c="dimmed" truncate style={{ minWidth: 0 }}>
+            Clipping at:{' '}
+            {data.clippingMarkers
+              .map((m: ClippingMarker) => `${(m.timeMs / 1000).toFixed(1)}s`)
+              .join(', ')}
+          </Text>
         </Group>
       )}
     </SectionCard>

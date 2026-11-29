@@ -38,6 +38,7 @@ namespace MapsetVerifier.Parser.Settings
         public bool letterbox;
         public Beatmap.Mode mode;
         public float previewTime;
+        public bool samplesMatchPlaybackRate;
         public string skinPreference;
         public bool specialN1Style;
         public float stackLeniency;
@@ -73,6 +74,7 @@ namespace MapsetVerifier.Parser.Settings
             specialN1Style = GetValue(lines, "SpecialStyle") == "1";
             epilepsyWarning = GetValue(lines, "EpilepsyWarning") == "1";
             useSkinSprites = GetValue(lines, "UseSkinSprites") == "1";
+            samplesMatchPlaybackRate = GetValue(lines, "SamplesMatchPlaybackRate") == "1";
         }
 
         private static string? GetValue(string[] lines, string key) =>

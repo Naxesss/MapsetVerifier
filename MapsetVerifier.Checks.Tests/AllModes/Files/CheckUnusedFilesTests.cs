@@ -342,4 +342,28 @@ public class CheckUnusedFilesTests
             issue.message
         );
     }
+
+    [Fact]
+    public void HitSoundWithUnsupportedExtension_DoesNotOverride()
+    {
+        using var context = CheckTestContext.CreateFromOsuFiles(
+            [
+                (
+                    "test.osu",
+                    new OsuBuilder()
+                        .TimingPoints(TestTimingPoints.Uninherited(0, 500, sampleSet: 1))
+                        .HitObjects(TestHitObjects.Circle(1000))
+                        .Build()
+                ),
+            ],
+            ["audio.mp3", "normal-hitnormal.wav", "normal-hitnormal.wav2"]
+        );
+
+        var issue = Assert.Single(context.RunGeneralCheck<CheckUnusedFiles>());
+
+        Assert.Contains(
+            "\"normal-hitnormal.wav2\", likely due to \"normal-hitnormal.wav\"",
+            issue.message
+        );
+    }
 }
