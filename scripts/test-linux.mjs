@@ -1,4 +1,4 @@
-// Runs all backend tests on Linux, on a copy of the source. Optional: needs Docker, or WSL with the .NET 10 SDK and ICU
+// Runs all backend tests on Linux, on a copy of the source. Optional: needs Docker, or WSL with the .NET 11 SDK and ICU
 // (libicu on Ubuntu), and does nothing without either. The tests themselves need neither, and CI always runs them on
 // Linux.
 // Usage: npm run test:linux
@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const image = 'mcr.microsoft.com/dotnet/sdk:10.0';
+const image = 'mcr.microsoft.com/dotnet/sdk:11.0';
 
 const unpackAndTest = [
   'set -e',
@@ -31,7 +31,7 @@ function findLinux() {
   if (succeeds('docker', ['info']))
     return ['Docker', 'docker', ['run', '--rm', '-i', image, 'sh', '-c', unpackAndTest]];
 
-  const hasSdk = 'PATH="$PATH:$HOME/.dotnet" dotnet --version | grep -q "^10\\."';
+  const hasSdk = 'PATH="$PATH:$HOME/.dotnet" dotnet --version | grep -q "^11\\."';
 
   if (process.platform === 'win32' && succeeds('wsl.exe', ['-e', 'sh', '-c', hasSdk]))
     return ['WSL', 'wsl.exe', ['-e', 'sh', '-c', unpackAndTest]];
@@ -42,7 +42,7 @@ function findLinux() {
 const linux = findLinux();
 
 if (linux === null) {
-  console.log('Skipped: neither Docker nor WSL with the .NET 10 SDK is available.');
+  console.log('Skipped: neither Docker nor WSL with the .NET 11 SDK is available.');
   process.exit(0);
 }
 
