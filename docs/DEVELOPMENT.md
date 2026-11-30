@@ -10,7 +10,7 @@ For release automation and tagging, see [RELEASES.md](RELEASES.md). For custom c
 
 You will need:
 
-- [.NET SDK 10](https://dotnet.microsoft.com/download)
+- [.NET SDK 11](https://dotnet.microsoft.com/download)
 - [Node.js](https://nodejs.org/) (LTS recommended)
 
 ## Git hooks
@@ -93,7 +93,7 @@ The tests run on any system, and CI runs them on Linux. To do so before pushing,
 npm run test:linux
 ```
 
-This is optional. It uses Docker, or WSL with the .NET 10 SDK and ICU (`libicu` on Ubuntu), and is skipped without either. The tests run on a copy of the source, including uncommitted changes.
+This is optional. It uses Docker, or WSL with the .NET 11 SDK and ICU (`libicu` on Ubuntu), and is skipped without either. The tests run on a copy of the source, including uncommitted changes.
 
 ## Building sidecars for other systems
 
@@ -147,7 +147,7 @@ Texts that no package provides live in `scripts/third-party-notices/`: notices f
 
 MV 2.0 is an [Electron](https://www.electronjs.org/) desktop app with a **React + TypeScript** frontend ([Vite](https://vitejs.dev/), [Mantine](https://mantine.dev/)) under `electron-app/`.
 
-The backend is a **.NET 10** [ASP.NET Core](https://dotnet.microsoft.com/en-us/apps/aspnet) sidecar (`src/MapsetVerifier.csproj`) spawned by Electron on startup. The UI talks to the backend over HTTP; real-time updates use [SignalR](https://dotnet.microsoft.com/en-us/apps/aspnet/signalr).
+The backend is a **.NET 11** [ASP.NET Core](https://dotnet.microsoft.com/en-us/apps/aspnet) sidecar (`src/MapsetVerifier.csproj`) spawned by Electron on startup. The UI talks to the backend over HTTP; real-time updates use [SignalR](https://dotnet.microsoft.com/en-us/apps/aspnet/signalr).
 
 Check logic lives in `MapsetVerifier.Checks/` on top of `MapsetVerifier.Framework/` and `MapsetVerifier.Parser/`. Built-in check metadata is exported for the frontend via `MapsetVerifier.Exports/`.
 
