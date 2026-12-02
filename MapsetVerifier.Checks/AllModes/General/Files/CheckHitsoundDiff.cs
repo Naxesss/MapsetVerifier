@@ -54,7 +54,7 @@ namespace MapsetVerifier.Checks.AllModes.General.Files
                 string difficulty = beatmap.MetadataSettings.version;
                 if (
                     Regex.IsMatch(difficulty, "^.*hit.*sound.*$", RegexOptions.IgnoreCase)
-                    | Regex.IsMatch(difficulty, "^_hs_$", RegexOptions.IgnoreCase)
+                    || Regex.IsMatch(difficulty, @"\bhs\b", RegexOptions.IgnoreCase)
                 )
                     yield return new Issue(GetTemplate("HitsoundDiff"), beatmap, difficulty);
             }

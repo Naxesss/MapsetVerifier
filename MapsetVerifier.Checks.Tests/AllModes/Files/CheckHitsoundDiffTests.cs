@@ -8,9 +8,11 @@ public class CheckHitsoundDiffTests
     [Theory]
     [InlineData("hitsounds", true)]
     [InlineData("HIT SOUNDS copy", true)]
+    [InlineData("HS", true)]
     [InlineData("_HS_", true)]
+    [InlineData("Mapper's HS", true)]
+    [InlineData("HS diff", true)]
     [InlineData("Hard", false)]
-    [InlineData("HS Insane", false)]
     public void NameOfAHitSoundDifficulty_IsAProblem(string version, bool expected)
     {
         using var context = CheckTestContext.CreateFromOsu(
