@@ -49,6 +49,12 @@ namespace MapsetVerifier.Parser.Objects
         // x, y, time, typeFlags, hitsound, (endTime,) extras                                                                    spinner
 
         public readonly Beatmap beatmap;
+
+        /// <summary>
+        ///     The game's count of combos up to this object, colour skips included, or null in modes without combo
+        ///     colours. See <see cref="Beatmap.GetComboColourIndex" />.
+        /// </summary>
+        internal int? GameComboIndex { get; set; }
         public readonly string code;
         private int hitObjectIndex;
 

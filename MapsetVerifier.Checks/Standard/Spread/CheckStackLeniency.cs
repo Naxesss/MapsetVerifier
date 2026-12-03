@@ -123,7 +123,7 @@ namespace MapsetVerifier.Checks.Standard.Spread
                         var requiredStackLeniency = (int)
                             Math.Ceiling(
                                 (otherHitObject.time - hitObject.time)
-                                    / (beatmap.DifficultySettings.GetFadeInTime() * 0.1)
+                                    / (beatmap.DifficultySettings.GetApproachTime() * 0.1)
                             );
 
                         var template =

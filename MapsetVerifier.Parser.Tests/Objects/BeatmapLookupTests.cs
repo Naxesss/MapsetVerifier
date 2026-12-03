@@ -266,12 +266,13 @@ public class BeatmapLookupTests
     }
 
     [Fact]
-    public void SliderVelocityLine_CountsDecimalOffsetsAsWholeMilliseconds()
+    public void SliderVelocityLine_ComparesExactOffsets()
     {
         var beatmap = TestBeatmap.WithTiming("0,500,4,2,0,100,1,0", "1000.9,-50,4,2,0,100,0,0");
 
         Assert.Equal(1, beatmap.GetSliderVelocityLine(999)!.SvMult);
-        Assert.Equal(2, beatmap.GetSliderVelocityLine(1000)!.SvMult);
+        Assert.Equal(1, beatmap.GetSliderVelocityLine(1000)!.SvMult);
+        Assert.Equal(2, beatmap.GetSliderVelocityLine(1001)!.SvMult);
         Assert.Equal(1, beatmap.GetTimingLine(1000)!.SvMult);
     }
 

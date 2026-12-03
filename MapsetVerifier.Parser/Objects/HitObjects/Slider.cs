@@ -1,19 +1,15 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using MapsetVerifier.Parser.Exceptions;
 using MapsetVerifier.Parser.Objects.TimingLines;
 using MapsetVerifier.Parser.Statics;
 using MathNet.Numerics;
-using osu.Framework.Utils;
+using osu.Game.Rulesets.Objects;
 
 namespace MapsetVerifier.Parser.Objects.HitObjects
 {
     public class Slider : Stackable
     {
-        /// <summary> The game places no ticks beyond this length, which only hand-edited sliders can reach. </summary>
-        private const double MaxLengthForTicks = 100000;
-
         /// <summary> Determines how slider nodes affect the resulting shape of the slider. </summary>
         public enum Curve
         {
@@ -29,8 +25,6 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
         // 319,179,1392,6,0,L|389:160,2,62.5,2|0|0,0:0|0:0|0:0,0:0:0:0:
         // x, y, time, typeFlags, hitsound, (sliderPath, edgeAmount, pixelLength, hitsoundEdges, additionEdges,) extras
 
-        private const double STEP_LENGTH = 0.0005;
-
         /// <summary> Anything beyond is refused by the game as well, and would take forever to work out. </summary>
         private const int MaxEdgeAmount = 9000;
 
@@ -39,9 +33,6 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
 
         /// <summary> Increase this to improve performance but lower accuracy. </summary>
         private const double PATH_STEP_SIZE = 1;
-
-        /// <summary> Slider paths with no more points than this are worked out without allocating. </summary>
-        private const int MaxStackAllocatedPoints = 64;
 
         public Curve CurveType { get; }
 
@@ -77,7 +68,7 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
 
         // Cached values
         private List<Vector2>? pathPxPositions;
-        private List<Vector2>? CachedBezierPoints { get; set; }
+        private SliderPath? gamePath;
         private double? CachedCurveDuration { get; set; }
         private double? CachedCurveLength { get; set; }
         private double? CachedSliderSpeed { get; set; }
@@ -333,13 +324,21 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
          *  Non-Explicit
          */
 
+        /// <summary>
+        ///     Where the slider ends in the game. This used to add the end's unsnap on top, which pushed every
+        ///     unsnapped end twice as far from its snap rather than leaving it where the game has it.
+        /// </summary>
         private new double GetEndTime()
         {
-            var start = time;
-            var curveDuration = GetCurveDuration();
-            var exactEndTime = start + curveDuration * EdgeAmount;
+            var endTime = time + GetCurveDuration() * EdgeAmount;
 
-            return exactEndTime + beatmap.GetPracticalUnsnap(exactEndTime);
+            // Broken timing (a NaN or endless beat length) leaves nothing to check the slider against.
+            if (!double.IsFinite(endTime))
+                throw new InvalidBeatmapDataException(
+                    $"Beatmap contains NaN timing values at time {endTime}. This indicates corrupted or intentionally invalid timing data."
+                );
+
+            return endTime;
         }
 
         private IEnumerable<Vector2> GetRedAnchors()
@@ -349,29 +348,26 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
                     yield return NodePositions[i];
         }
 
+        /// <summary>
+        ///     The path exactly as the game works it out, relative to the start of the slider. Worked out on first use.
+        /// </summary>
+        internal SliderPath GamePath => gamePath ??= GameSliderPath.Create(this);
+
         private List<Vector2> GetPathPxPositions()
         {
-            // First we need to get how fast the slider moves,
-            var pxPerMs = GetSliderSpeed(time);
+            var path = GamePath;
+            var length = path.Distance;
 
-            // and then calculate this in steps accordingly.
-            var currentPosition = UnstackedPosition;
+            // Always start with the head, means reverse sliders' end position is more accurate.
+            var positions = new List<Vector2> { UnstackedPosition };
 
-            // Always start with the current position, means reverse sliders' end position is more accurate.
-            var positions = new List<Vector2> { currentPosition };
-
-            var limit = GetPathStepLimit();
-
-            for (var i = 0; i < limit; ++i)
+            for (var distance = PATH_STEP_SIZE; distance < length; distance += PATH_STEP_SIZE)
             {
-                var prevPosition = currentPosition;
-                var stepTime = time + i / pxPerMs * PATH_STEP_SIZE;
-
-                currentPosition = GetPathPosition(stepTime, UnstackedPosition);
+                var position = UnstackedPosition + ToVector(path.PositionAt(distance / length));
 
                 // Only add the position if it's different from the previous.
-                if (currentPosition != prevPosition)
-                    positions.Add(currentPosition);
+                if (position != positions[^1])
+                    positions.Add(position);
             }
 
             positions.Add(GetPathEndPosition());
@@ -379,34 +375,19 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
             return positions;
         }
 
-        private double GetPathStepLimit() =>
-            GetSliderSpeed(time) * GetCurveDuration() / PATH_STEP_SIZE;
-
         /// <summary> The last of <see cref="PathPxPositions" />, without working out the rest of them. </summary>
         private Vector2 GetPathEndPosition() =>
-            GetPathPosition(
-                time + GetPathStepLimit() / GetSliderSpeed(time) * PATH_STEP_SIZE,
-                UnstackedPosition
-            );
+            UnstackedPosition + ToVector(GamePath.PositionAt(1));
 
         /*
          *  Utility
          */
 
-        /// <summary> Returns the position on the curve at a given point in time (intensive, consider using mPathPxPositions). </summary>
-        public Vector2 GetPathPosition(double time) => GetPathPosition(time, Position);
+        /// <summary> Returns the position on the curve at a given point in time, including stacking. </summary>
+        public Vector2 GetPathPosition(double time) =>
+            Position + ToVector(GamePath.PositionAt(GetCurveFraction(time)));
 
-        private Vector2 GetPathPosition(double time, Vector2 start) =>
-            CurveType switch
-            {
-                Curve.Linear => GetLinearPathPosition(time, start),
-                Curve.Passthrough => GetPassthroughPathPosition(time, start),
-                Curve.Bezier => GetBezierPathPosition(time),
-                // B-splines are converted into a series of beziers, so they follow the same path.
-                Curve.BSpline => GetBezierPathPosition(time),
-                Curve.Catmull => GetCatmullPathPosition(time, start),
-                _ => new Vector2(0, 0),
-            };
+        private static Vector2 ToVector(osuTK.Vector2 vector) => new(vector.X, vector.Y);
 
         /// <summary> Returns the speed of any slider starting from the given time in px/ms. </summary>
         public double GetSliderSpeed(double time)
@@ -428,8 +409,9 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
             double effectiveSVMult = sliderStartTimingLine?.SvMult ?? 1.0;
 
             // osu! and catch still play sliders within 0.1x - 10x whatever the line says, so a
-            // slider under a -1100 line lasts as long as under -1000. Taiko and mania honour the
-            // line's own value (a drumroll under 0.093x ends on its snap only unclamped).
+            // slider under a -1100 line lasts as long as under -1000. osu!stable lets taiko and mania
+            // go down to 0.01x (a drumroll under 0.093x ends on its snap only then), even though
+            // osu!lazer clamps them at 0.1x too.
             if (beatmap.GeneralSettings.mode is Beatmap.Mode.Standard or Beatmap.Mode.Catch)
                 effectiveSVMult = Math.Clamp(effectiveSVMult, 0.1, 10);
 
@@ -526,8 +508,7 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
 
         /// <summary>
         ///     Returns the points in time for all ticks of the slider in chronological order, with decimal
-        ///     accuracy. Ticks sit at the same places on the path in every span, so they are mirrored in time
-        ///     on reverse spans, and none are placed within 10 ms worth of distance from the end of the path.
+        ///     accuracy. Where they go is left to the game's own tick placement, which every mode shares.
         /// </summary>
         public List<double> GetSliderTickTimes()
         {
@@ -539,7 +520,6 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
                 );
             }
 
-            var tickRate = beatmap.DifficultySettings.sliderTickRate;
             var speed = GetSliderSpeed(time);
 
             // Before file format 8, slider velocity doesn't change the distance between ticks.
@@ -548,522 +528,22 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
                     ? 100d * beatmap.DifficultySettings.sliderMultiplier
                     : speed * timingLine.msPerBeat;
 
-            var tickDistance = scoringDistance / tickRate;
-            var length = Math.Min(MaxLengthForTicks, PixelLength);
-            var tickTimes = new List<double>();
+            var tickDistance = scoringDistance / beatmap.DifficultySettings.sliderTickRate;
 
-            if (length <= 0 || !(tickDistance > 0))
-                return tickTimes;
-
-            tickDistance = Math.Min(tickDistance, length);
-
-            if (length / tickDistance * EdgeAmount > MaxTicks)
-                return tickTimes;
-
-            var minDistanceFromEnd = speed * 10;
-            var spanDuration = GetCurveDuration();
-
-            for (var span = 0; span < EdgeAmount; ++span)
-            {
-                var spanStart = time + span * spanDuration;
-                var isReversed = span % 2 == 1;
-
-                for (var distance = tickDistance; distance <= length; distance += tickDistance)
-                {
-                    if (distance >= length - minDistanceFromEnd)
-                        break;
-
-                    var pathProgress = distance / length;
-                    var timeProgress = isReversed ? 1 - pathProgress : pathProgress;
-
-                    tickTimes.Add(spanStart + timeProgress * spanDuration);
-                }
-            }
-
-            tickTimes.Sort();
-
-            return tickTimes;
-        }
-
-        /*
-         *  Mathematics
-         */
-
-        private Vector2 GetBezierPoint(List<Vector2> points, double fraction)
-        {
-            // See https://en.wikipedia.org/wiki/B%C3%A9zier_curve.
-            // Finds the middle of middles at x, which is a variable between 0 and 1.
-            // Note that this is not a constant movement, though.
-
-            // Make sure to copy, don't reference; newPoints will be mutated.
-            Span<Vector2> newPoints =
-                points.Count <= MaxStackAllocatedPoints
-                    ? stackalloc Vector2[points.Count]
-                    : new Vector2[points.Count];
-            CollectionsMarshal.AsSpan(points).CopyTo(newPoints);
-
-            var index = newPoints.Length - 1;
-
-            while (index > 0)
-            {
-                for (var i = 0; i < index; i++)
-                    newPoints[i] =
-                        newPoints[i] + (float)fraction * (newPoints[i + 1] - newPoints[i]);
-
-                index--;
-            }
-
-            return newPoints[0];
-        }
-
-        private Vector2 GetCatmullPoint(
-            Vector2 point0,
-            Vector2 point1,
-            Vector2 point2,
-            Vector2 point3,
-            double x
-        )
-        {
-            // See https://en.wikipedia.org/wiki/Centripetal_Catmull%E2%80%93Rom_spline.
-
-            var point = new Vector2();
-
-            var x2 = (float)(x * x);
-            var x3 = x2 * (float)x;
-
-            point.X =
-                0.5f
-                * (
-                    2.0f * point1.X
-                    + (-point0.X + point2.X) * (float)x
-                    + (2.0f * point0.X - 5.0f * point1.X + 4 * point2.X - point3.X) * x2
-                    + (-point0.X + 3.0f * point1.X - 3.0f * point2.X + point3.X) * x3
-                );
-
-            point.Y =
-                0.5f
-                * (
-                    2.0f * point1.Y
-                    + (-point0.Y + point2.Y) * (float)x
-                    + (2.0f * point0.Y - 5.0f * point1.Y + 4 * point2.Y - point3.Y) * x2
-                    + (-point0.Y + 3.0f * point1.Y - 3.0f * point2.Y + point3.Y) * x3
-                );
-
-            return point;
-        }
-
-        private double GetDistance(Vector2 position, Vector2 otherPosition) =>
-            Math.Sqrt(
-                Math.Pow(position.X - otherPosition.X, 2)
-                    + Math.Pow(position.Y - otherPosition.Y, 2)
-            );
-
-        /*
-         *  Slider Pathing
-         */
-
-        private Vector2 GetLinearPathPosition(double time, Vector2 start)
-        {
-            var fraction = GetCurveFraction(time);
-
-            var pathCount = Math.Max(NodePositions.Count - 1, 0);
-            Span<double> pathLengths =
-                pathCount <= MaxStackAllocatedPoints
-                    ? stackalloc double[pathCount]
-                    : new double[pathCount];
-            double totalPathLength = 0;
-            var previousPosition = start;
-
-            for (var i = 1; i < NodePositions.Count; ++i)
-            {
-                // Since every node is interpreted as an anchor, we only need to worry about the last node.
-                // Rest will be perfectly followed by just going straight to the node,
-                double distance;
-
-                if (i < NodePositions.Count - 1)
-                {
-                    distance = GetDistance(NodePositions[i], previousPosition);
-                    previousPosition = NodePositions[i];
-                }
-                else
-                // but if it is the last node, then we need to look at the total length
-                // to see how far it goes in that direction.
-                {
-                    distance = GetCurveLength() - totalPathLength;
-                }
-
-                pathLengths[i - 1] = distance;
-                totalPathLength += distance;
-            }
-
-            var fractionDistance = totalPathLength * fraction;
-            var prevNodeIndex = 0;
-
-            foreach (var pathLength in pathLengths)
-            {
-                ++prevNodeIndex;
-
-                if (fractionDistance > pathLength)
-                    fractionDistance -= pathLength;
-                else
-                    break;
-            }
-
-            if (prevNodeIndex >= NodePositions.Count())
-                prevNodeIndex = NodePositions.Count() - 1;
-
-            var startPoint = NodePositions.ElementAt(prevNodeIndex <= 0 ? 0 : prevNodeIndex - 1);
-            var endPoint = NodePositions.ElementAt(prevNodeIndex);
-            var pointDistance = GetDistance(startPoint, endPoint);
-            var microFraction = fractionDistance / pointDistance;
-
-            return startPoint
-                + new Vector2(
-                    (endPoint - startPoint).X * (float)microFraction,
-                    (endPoint - startPoint).Y * (float)microFraction
-                );
-        }
-
-        private Vector2 GetPassthroughPathPosition(double time, Vector2 start)
-        {
-            // Less than 3 interprets as linear.
-            if (NodePositions.Count < 3)
-                return GetLinearPathPosition(time, start);
-
-            // More than 3 interprets as bezier.
-            if (NodePositions.Count > 3)
-                return GetBezierPathPosition(time);
-
-            var secondPoint = NodePositions.ElementAt(1);
-            var thirdPoint = NodePositions.ElementAt(2);
-
-            // Center and radius of the circle.
-            double divisor =
-                2
-                * (
-                    UnstackedPosition.X * (secondPoint.Y - thirdPoint.Y)
-                    + secondPoint.X * (thirdPoint.Y - UnstackedPosition.Y)
-                    + thirdPoint.X * (UnstackedPosition.Y - secondPoint.Y)
-                );
-
-            if (divisor == 0)
-                // Second point is somewhere straight between the first and third, making our path linear.
-                return GetLinearPathPosition(time, start);
-
-            var centerX =
-                (
-                    (
-                        UnstackedPosition.X * UnstackedPosition.X
-                        + UnstackedPosition.Y * UnstackedPosition.Y
-                    ) * (secondPoint.Y - thirdPoint.Y)
-                    + (secondPoint.X * secondPoint.X + secondPoint.Y * secondPoint.Y)
-                        * (thirdPoint.Y - UnstackedPosition.Y)
-                    + (thirdPoint.X * thirdPoint.X + thirdPoint.Y * thirdPoint.Y)
-                        * (UnstackedPosition.Y - secondPoint.Y)
-                ) / divisor;
-
-            var centerY =
-                (
-                    (
-                        UnstackedPosition.X * UnstackedPosition.X
-                        + UnstackedPosition.Y * UnstackedPosition.Y
-                    ) * (thirdPoint.X - secondPoint.X)
-                    + (secondPoint.X * secondPoint.X + secondPoint.Y * secondPoint.Y)
-                        * (UnstackedPosition.X - thirdPoint.X)
-                    + (thirdPoint.X * thirdPoint.X + thirdPoint.Y * thirdPoint.Y)
-                        * (secondPoint.X - UnstackedPosition.X)
-                ) / divisor;
-
-            var radius = Math.Sqrt(
-                Math.Pow(centerX - UnstackedPosition.X, 2)
-                    + Math.Pow(centerY - UnstackedPosition.Y, 2)
-            );
-
-            var radians = GetCurveLength() / radius;
-
-            // Which direction to rotate based on which side the center is on.
             if (
-                (secondPoint.X - UnstackedPosition.X) * (thirdPoint.Y - UnstackedPosition.Y)
-                    - (secondPoint.Y - UnstackedPosition.Y) * (thirdPoint.X - UnstackedPosition.X)
-                < 0
+                PixelLength <= 0
+                || !(tickDistance > 0)
+                || PixelLength / tickDistance * EdgeAmount > MaxTicks
+                || beatmap.GetSliderVelocityLine(time)?.GeneratesTicks == false
             )
-                radians *= -1.0f;
+                return [];
 
-            // Getting the point on the circumference of the circle.
-            var fraction = GetCurveFraction(time);
-
-            var radianX = Math.Cos(fraction * radians);
-            var radianY = Math.Sin(fraction * radians);
-
-            var x =
-                radianX * (UnstackedPosition.X - centerX)
-                - radianY * (UnstackedPosition.Y - centerY)
-                + centerX;
-            var y =
-                radianY * (UnstackedPosition.X - centerX)
-                + radianX * (UnstackedPosition.Y - centerY)
-                + centerY;
-
-            return new Vector2((float)x, (float)y);
-        }
-
-        /// <summary> Returns the control points of the bezier curve(s) making up the path. </summary>
-        private List<Vector2> GetCurveControlPoints()
-        {
-            if (CurveType != Curve.BSpline)
-                return NodePositions.ToList();
-
-            // B-splines are followed by converting them into a series of beziers, same as the game does,
-            // which leaves the sampling below with the kind of path it already knows how to follow.
-            var controlPoints = new List<Vector2>();
-
-            foreach (var segment in GetNodeSegments())
-            {
-                var splinePoints = segment
-                    .Select(node => new osuTK.Vector2(node.X, node.Y))
-                    .ToArray();
-
-                controlPoints.AddRange(
-                    PathApproximator
-                        .BSplineToBezier(splinePoints, CurveDegree)
-                        .Select(point => new Vector2(point.X, point.Y))
-                );
-            }
-
-            return controlPoints;
-        }
-
-        /// <summary> Returns the nodes split into segments, where a duplicated node (i.e. a red anchor)
-        /// both ends the previous segment and starts the next, as each segment is its own curve. </summary>
-        private IEnumerable<List<Vector2>> GetNodeSegments()
-        {
-            var segment = new List<Vector2>();
-
-            foreach (var node in NodePositions)
-            {
-                if (segment.Count > 0 && segment[^1] == node)
-                {
-                    yield return segment;
-                    segment = [];
-                }
-
-                segment.Add(node);
-            }
-
-            if (segment.Count > 0)
-                yield return segment;
-        }
-
-        private List<Vector2> GetBezierPoints()
-        {
-            // Include the first point in the total slider points.
-            var sliderPoints = GetCurveControlPoints();
-
-            // The curve itself isn't affected by stacking, whenever it happens to be worked out.
-            var currentPoint = UnstackedPosition;
-            var tempBezierPoints = new List<Vector2> { currentPoint };
-
-            // For each anchor, calculate the curve, until we find where we need to be.
-            var tteration = 0;
-
-            var pixelsPerMs = GetSliderSpeed(time);
-            double totalLength = 0;
-            var fullLength = GetCurveDuration() * pixelsPerMs;
-
-            while (tteration < sliderPoints.Count)
-            {
-                // Get all the nodes from one anchor/start point to the next.
-                var points = new List<Vector2>();
-                var currentIteration = tteration;
-
-                for (var i = currentIteration; i < sliderPoints.Count; ++i)
-                {
-                    if (
-                        i > currentIteration
-                        && sliderPoints.ElementAt(i - 1) == sliderPoints.ElementAt(i)
-                    )
-                        break;
-
-                    points.Add(sliderPoints.ElementAt(i));
-                    ++tteration;
-                }
-
-                // Calculate how long this curve (not the whole thing, just from anchor to anchor) will be.
-                var prevPoint = points.First();
-                double curvePixelLength = 0;
-                var sampledThisSegment = false;
-
-                for (double k = 0.0f; k < 1.0f + STEP_LENGTH; k += STEP_LENGTH)
-                    if (totalLength <= fullLength)
-                    {
-                        currentPoint = GetBezierPoint(points, k);
-                        curvePixelLength += GetDistance(prevPoint, currentPoint);
-                        prevPoint = currentPoint;
-
-                        if (curvePixelLength >= pixelsPerMs * 2)
-                        {
-                            totalLength += curvePixelLength;
-                            curvePixelLength = 0;
-                            tempBezierPoints.Add(currentPoint);
-                            sampledThisSegment = true;
-                        }
-                    }
-
-                // As long as we haven't reached the last path between anchors, keep track of the length of the path.
-                // Ensures that we can switch from one anchor path to another.
-                totalLength += curvePixelLength;
-
-                if (totalLength > fullLength)
-                    continue;
-
-                // The last control point of a segment lies on the curve itself, and for sharp anchors it is
-                // often the most extreme point of the whole path, which the sampling above cuts the corner of
-                // since it only adds points at fixed intervals. Move the last sample of the segment onto the
-                // anchor rather than adding a point next to it, as points nearly on top of each other make
-                // the path useless to anything looking at the angles between its points.
-                var anchorPoint = points.Last();
-
-                if (sampledThisSegment)
-                    tempBezierPoints[^1] = anchorPoint;
-                else if (GetDistance(tempBezierPoints.Last(), anchorPoint) >= pixelsPerMs)
-                    tempBezierPoints.Add(anchorPoint);
-            }
-
-            return tempBezierPoints;
-        }
-
-        private Vector2 GetBezierPathPosition(double time)
-        {
-            CachedBezierPoints ??= GetBezierPoints();
-
-            var fraction = GetCurveFraction(time);
-
-            var integer = (int)Math.Floor(CachedBezierPoints.Count * fraction);
-            var @decimal = (float)(CachedBezierPoints.Count * fraction - integer);
-
-            return integer >= CachedBezierPoints.Count - 1
-                ? CachedBezierPoints[^1]
-                : CachedBezierPoints[integer]
-                    + (CachedBezierPoints[integer + 1] - CachedBezierPoints[integer]) * @decimal;
-        }
-
-        private Vector2 GetCatmullPathPosition(double time, Vector2 start)
-        {
-            // Any less than 3 points might as well be linear.
-            if (NodePositions.Count < 3)
-                return GetLinearPathPosition(time, start);
-
-            var fraction = GetCurveFraction(time);
-
-            var pixelsPerMs = GetSliderSpeed(this.time);
-            double totalLength = 0;
-            var desiredLength = GetCurveDuration() * pixelsPerMs * fraction;
-
-            var points = NodePositions;
-
-            // Go through the curve until the fraction is reached.
-            var prevPoint = points.First();
-
-            for (var i = 0; i < points.Count - 1; ++i)
-            {
-                // Get the curve length between anchors.
-                double curvePixelLength = 0;
-                var prevCurvePoint = points[i];
-
-                for (double k = 0.0f; k < 1.0f + STEP_LENGTH; k += STEP_LENGTH)
-                {
-                    Vector2 currentPoint;
-
-                    if (i == 0)
-                        // Double the start position.
-                        currentPoint = GetCatmullPoint(
-                            points[i],
-                            points[i],
-                            points[i + 1],
-                            points[i + 2],
-                            k
-                        );
-                    else if (i < points.Count - 2)
-                        currentPoint = GetCatmullPoint(
-                            points[i - 1],
-                            points[i],
-                            points[i + 1],
-                            points[i + 2],
-                            k
-                        );
-                    else
-                        // Double the end position.
-                        currentPoint = GetCatmullPoint(
-                            points[i - 1],
-                            points[i],
-                            points[i + 1],
-                            points[i + 1],
-                            k
-                        );
-
-                    curvePixelLength += Math.Sqrt(
-                        Math.Pow(prevCurvePoint.X - currentPoint.X, 2)
-                            + Math.Pow(prevCurvePoint.Y - currentPoint.Y, 2)
-                    );
-
-                    prevCurvePoint = currentPoint;
-                }
-
-                double variable = 0;
-                double curveLength = 0;
-
-                while (true)
-                {
-                    Vector2 currentPoint;
-
-                    if (i == 0)
-                        currentPoint = GetCatmullPoint(
-                            points[i],
-                            points[i],
-                            points[i + 1],
-                            points[i + 2],
-                            variable
-                        );
-                    else if (i < points.Count - 2)
-                        currentPoint = GetCatmullPoint(
-                            points[i - 1],
-                            points[i],
-                            points[i + 1],
-                            points[i + 2],
-                            variable
-                        );
-                    else
-                        currentPoint = GetCatmullPoint(
-                            points[i - 1],
-                            points[i],
-                            points[i + 1],
-                            points[i + 1],
-                            variable
-                        );
-
-                    curveLength += Math.Sqrt(
-                        Math.Pow(prevPoint.X - currentPoint.X, 2)
-                            + Math.Pow(prevPoint.Y - currentPoint.Y, 2)
-                    );
-
-                    if (totalLength + curveLength >= desiredLength)
-                        return currentPoint;
-
-                    prevPoint = currentPoint;
-
-                    // Keeping track of the length of the path ensures that we can switch from one anchor path to another.
-                    if (curveLength > curvePixelLength && i < points.Count - 2)
-                    {
-                        totalLength += curveLength;
-
-                        break;
-                    }
-
-                    variable += STEP_LENGTH;
-                }
-            }
-
-            return new Vector2(0, 0);
+            return SliderEventGenerator
+                .Generate(time, GetCurveDuration(), speed, tickDistance, PixelLength, EdgeAmount)
+                .Where(sliderEvent => sliderEvent.Type == SliderEventType.Tick)
+                .Select(sliderEvent => sliderEvent.Time)
+                .Order()
+                .ToList();
         }
     }
 }

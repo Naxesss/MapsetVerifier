@@ -1,66 +1,41 @@
-﻿using System.Numerics;
+using osu.Game.Beatmaps;
+using osu.Game.Rulesets.Catch.UI;
 
 namespace MapsetVerifier.Parser.Objects.HitObjects.Catch;
 
 /// <summary>
-/// Class which mimics the behaviour the game has when doing hyperdash calculations to make catch specific checks easier to make.
+/// Works out which movements need a dash, which the game has no notion of. Whether a movement is a hyperdash
+/// comes from the game itself, see <see cref="GameCatchObjects" />.
 /// </summary>
 public static class HitObjectDistanceCalculator
 {
     /// <summary>
-    /// The width of the catcher which can receive fruit. Equivalent to "catchMargin" in osu-stable.
-    /// </summary>
-    private const float AllowedCatchRange = 0.8f;
-
-    /// <summary>
-    /// The size of the catcher at 1x scale.
-    /// </summary>
-    private const float BaseSize = 106.75f;
-
-    /// <summary>
     /// The speed of the catcher when the catcher is dashing.
     /// </summary>
-    private const double BaseDashSpeed = 1.0;
+    private const double BaseDashSpeed = Catcher.BASE_DASH_SPEED;
 
     /// <summary>
     /// The speed of the catcher when the catcher is walking, which is half of the dash speed.
     /// </summary>
-    private const double BaseWalkSpeed = 0.5;
+    private const double BaseWalkSpeed = Catcher.BASE_WALK_SPEED;
 
     /// <summary>
     /// 1/4th of a frame of grace time, taken from osu-stable
     /// </summary>
     private static double QuarterFrameGrace => 1000.0 / 60.0 / 4;
 
-    private static float CalculateCatchWidth(float circleSize) =>
-        BaseSize * Math.Abs(CalculateScale(circleSize).X) * AllowedCatchRange;
-
     /// <summary>
     /// Half the width of the catcher's catching area: an object closer than this to the catcher's
     /// centre is caught without moving.
     /// </summary>
     public static float GetCatcherHalfWidth(float circleSize) =>
-        CalculateCatchWidth(circleSize) * 0.5f;
-
-    private static float CalculateScaleFromCircleSize(float circleSize)
-    {
-        // (1 - 0.7 * difficultyRange) / 2 per osu!catch sizing.
-        return (float)(1.0 - 0.7 * DifficultyRange(circleSize)) / 2f;
-    }
-
-    private static double DifficultyRange(double difficulty) => (difficulty - 5) / 5.0;
-
-    /// <summary>
-    /// Calculates the scale of the catcher based off the provided beatmap difficulty.
-    /// </summary>
-    private static Vector2 CalculateScale(float circleSize) =>
-        new(CalculateScaleFromCircleSize(circleSize) * 2);
+        Catcher.CalculateCatchWidth(new BeatmapDifficulty { CircleSize = circleSize }) * 0.5f;
 
     /// <summary>
     /// Calculates movement metadata (dash/hyper distances, direction, edge movement) between sequential objects.
     /// </summary>
     /// <remarks>
-    /// Hyperdashes mimic the game exactly, since they are an actual gameplay mechanic.
+    /// Expects <see cref="ICatchHitObject.DistanceToHyper" /> to be set already.
     ///
     /// Dashes are not a game mechanic, so they are determined by asking whether the pattern can be
     /// played while only walking. The range of catcher positions that can still catch everything so
@@ -81,18 +56,9 @@ public static class HitObjectDistanceCalculator
             return;
         allObjects.Sort((h1, h2) => h1.Time.CompareTo(h2.Time));
 
-        var catcherWidth = CalculateCatchWidth(beatmap.DifficultySettings.circleSize);
-
         // The distance from the middle of the catcher within which a fruit is actually caught, which
         // is the leniency a player really has when deciding whether they can walk a movement.
-        var halfCatchWidth = catcherWidth * 0.5f;
-
-        // Hyperdash triggering undoes the catch range to get the full catcher size back, a quirk
-        // taken from osu-stable. Only the hyperdash calculation may use this wider value.
-        var halfHyperWidth = halfCatchWidth / AllowedCatchRange;
-
-        var lastDirection = CatchNoteDirection.None;
-        double dashRange = halfHyperWidth;
+        var halfCatchWidth = GetCatcherHalfWidth(beatmap.DifficultySettings.circleSize);
 
         // The range of catcher positions that are still reachable while only walking. Empty means
         // walking can no longer keep up and the player has to dash. See CalculateDistances remarks.
@@ -100,15 +66,32 @@ public static class HitObjectDistanceCalculator
         double walkRangeLow = 0;
         double walkRangeHigh = 0;
 
-        // We need to consider slider parts as well for movement calculation
-        // Add all to a single array so we can iterate through them in order
+        // Spinners take no part in movement: the game hyperdashes straight over them to the next
+        // object, so they are left out and only looked at to see whether one sits in between.
+        var spinners = new List<ICatchHitObject>();
+
+        // Slider parts are movements as well. Sorted again once they are in, as a part can land
+        // after an object that starts later than its slider, which the game does as well.
         var allObjectsPlusParts = new List<ICatchHitObject>();
         foreach (var obj in allObjects)
         {
+            if (obj is Bananas)
+            {
+                obj.MovementType = CatchMovementType.Walk;
+                obj.NoteDirection = CatchNoteDirection.None;
+                obj.DistanceToHyper = float.PositiveInfinity;
+                obj.DistanceToDash = float.PositiveInfinity;
+                spinners.Add(obj);
+                continue;
+            }
+
             allObjectsPlusParts.Add(obj);
             if (obj is JuiceStream js)
                 allObjectsPlusParts.AddRange(js.Parts);
         }
+
+        allObjectsPlusParts = allObjectsPlusParts.OrderBy(obj => obj.Time).ToList();
+        var spinnerIndex = 0;
 
         for (var i = 0; i < allObjectsPlusParts.Count; i++)
         {
@@ -125,21 +108,12 @@ public static class HitObjectDistanceCalculator
                 continue;
             }
 
-            // Spinner gap logic now polymorphic
-            if (current is Bananas || next is Bananas)
-            {
-                // TODO support spinner hyperdashes, although they are very rarely used
-                current.MovementType = CatchMovementType.Walk;
-                current.NoteDirection = CatchNoteDirection.None;
-                current.DistanceToHyper = float.PositiveInfinity;
-                current.DistanceToDash = float.PositiveInfinity;
+            while (spinnerIndex < spinners.Count && spinners[spinnerIndex].Time < current.Time)
+                spinnerIndex++;
 
-                // Reset everything when we have a spinner, ignore spinner hyperdashes
-                dashRange = halfHyperWidth;
-                walkRangeSet = false;
-                lastDirection = CatchNoteDirection.None;
-                continue;
-            }
+            // The catcher chases bananas during a spinner, so walking starts over afterwards.
+            var spinnerInBetween =
+                spinnerIndex < spinners.Count && spinners[spinnerIndex].Time < next.Time;
 
             var currentX = (int)current.Position.X;
             var nextX = (int)next.Position.X;
@@ -160,13 +134,9 @@ public static class HitObjectDistanceCalculator
             }
 
             // The game truncates object times to whole milliseconds before comparing them, so slider
-            // parts with fractional times must be truncated too, or near-hyperdashes are misjudged.
+            // parts with fractional times must be truncated too.
             var timeToNext = (int)next.Time - (int)current.Time - QuarterFrameGrace;
             var distance = Math.Abs(next.Position.X - current.Position.X);
-
-            var dashDistanceToNext =
-                distance - (lastDirection == direction ? dashRange : halfHyperWidth);
-            current.DistanceToHyper = (float)(timeToNext * BaseDashSpeed - dashDistanceToNext);
 
             var walkReach = Math.Max(0, timeToNext) * BaseWalkSpeed;
 
@@ -192,7 +162,10 @@ public static class HitObjectDistanceCalculator
             // the full catcher width, so the stricter of the two measurements decides.
             var chainMargin = Math.Min(targetHigh - walkedLow, walkedHigh - targetLow);
 
-            current.DistanceToDash = (float)Math.Min(movementMargin, chainMargin);
+            // Nothing says where the catcher is after chasing bananas, so it can always walk.
+            current.DistanceToDash = spinnerInBetween
+                ? float.PositiveInfinity
+                : (float)Math.Min(movementMargin, chainMargin);
 
             var canWalk = current.DistanceToDash >= 0;
 
@@ -203,11 +176,6 @@ public static class HitObjectDistanceCalculator
                 current.MovementType = CatchMovementType.Dash;
             else
                 current.MovementType = CatchMovementType.Walk;
-
-            dashRange =
-                current.MovementType == CatchMovementType.Hyperdash
-                    ? halfHyperWidth
-                    : Math.Clamp(current.DistanceToHyper, 0, halfHyperWidth);
 
             if (canWalk)
             {
@@ -226,9 +194,10 @@ public static class HitObjectDistanceCalculator
                     walkRangeLow = walkRangeHigh = next.Position.X;
             }
 
-            current.NoteDirection = direction;
+            if (spinnerInBetween)
+                walkRangeSet = false;
 
-            lastDirection = current.NoteDirection;
+            current.NoteDirection = direction;
         }
     }
 }

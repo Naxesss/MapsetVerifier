@@ -1,36 +1,9 @@
-﻿using System.Globalization;
+using System.Globalization;
 
 namespace MapsetVerifier.Parser.Objects.HitObjects.Catch;
 
-public class JuiceStream : Slider, ICatchHitObject
+public class JuiceStream(string[] args, Beatmap beatmap) : Slider(args, beatmap), ICatchHitObject
 {
-    public JuiceStream(string[] args, Beatmap beatmap)
-        : base(args, beatmap)
-    {
-        // Determine all parts of the slider as they can all have hyperdashes while not representing a line in the osu file
-        var parts = new List<JuiceStreamPart>();
-
-        // Repeats & tail
-        var edgeTimes = GetEdgeTimes().ToList();
-        // Skip the slider head at index 0, the JuiceStream object represents the slider head
-        for (var i = 1; i < edgeTimes.Count; i++)
-        {
-            var edgeTime = edgeTimes[i];
-            var partKind =
-                i + 1 == edgeTimes.Count
-                    ? JuiceStreamPart.PartKind.Tail
-                    : JuiceStreamPart.PartKind.Repeat;
-            parts.Add(CreateJuiceStreamPart(edgeTime, this, partKind));
-        }
-
-        // Drops, one on every slider tick
-        foreach (var tickTime in SliderTickTimes)
-            parts.Add(CreateJuiceStreamPart(tickTime, this, JuiceStreamPart.PartKind.Drop));
-
-        var sortedParts = parts.OrderBy(part => part.Time).ToList();
-        Parts.AddRange(sortedParts);
-    }
-
     public double Time => time;
     public float DistanceToHyper { get; set; } = float.PositiveInfinity;
     public float DistanceToDash { get; set; } = float.PositiveInfinity;
@@ -39,18 +12,18 @@ public class JuiceStream : Slider, ICatchHitObject
 
     public string GetNoteTypeName() => "Slider head";
 
-    private JuiceStreamPart CreateJuiceStreamPart(
-        double edgeTime,
-        JuiceStream juiceStream,
-        JuiceStreamPart.PartKind kind
-    )
+    /// <summary> Adds a part where the game puts it, see <see cref="GameCatchObjects" />. </summary>
+    internal JuiceStreamPart AddPart(double partTime, float x, JuiceStreamPart.PartKind kind)
     {
         // Make sure we make a copy to not modify the original juice stream code
-        var objectCodeCopy = (string)code.Clone();
-        var codeClone = objectCodeCopy.Split(',');
-        codeClone[0] = GetPathPosition(edgeTime).X.ToString(CultureInfo.InvariantCulture);
-        codeClone[2] = edgeTime.ToString(CultureInfo.InvariantCulture);
-        return new JuiceStreamPart(codeClone, beatmap, juiceStream, kind);
+        var codeClone = ((string)code.Clone()).Split(',');
+        codeClone[0] = x.ToString(CultureInfo.InvariantCulture);
+        codeClone[2] = partTime.ToString(CultureInfo.InvariantCulture);
+
+        var part = new JuiceStreamPart(codeClone, beatmap, this, kind);
+        Parts.Add(part);
+
+        return part;
     }
 
     /// <summary>All parts belonging to this juice stream excluding the head (repeats, tail, drops).</summary>

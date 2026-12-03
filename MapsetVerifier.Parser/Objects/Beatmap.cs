@@ -342,8 +342,8 @@ namespace MapsetVerifier.Parser.Objects
             HitObjects = GetHitObjects(lines);
 
             if (GeneralSettings.mode == Mode.Standard)
-                // Stacking is standard-only.
-                ApplyStacking();
+                // Stacks and combo colours as the game has them. Catch gets its own while reading the objects.
+                GameOsuObjects.Apply(this);
 
             // Parse-only ctor: difficulty calc runs lazily (see Ensure* methods below).
         }
@@ -498,160 +498,6 @@ namespace MapsetVerifier.Parser.Objects
         }
 
         /*
-         *  Stacking Methods
-         */
-
-        /// <summary> Applies stacking for objects in the beatmap, updating the stack index and position values. </summary>
-        private void ApplyStacking()
-        {
-            bool wasChanged;
-
-            do
-            {
-                wasChanged = false;
-
-                // Only hit objects that can be stacked can cause other objects to be stacked.
-                var stackableHitObjects = HitObjects.OfType<Stackable>().ToList();
-
-                for (var i = 0; i < stackableHitObjects.Count - 1; ++i)
-                for (var j = i + 1; j < stackableHitObjects.Count; ++j)
-                {
-                    var hitObject = stackableHitObjects[i];
-                    var otherHitObject = stackableHitObjects[j];
-
-                    if (!MeetsStackTime(hitObject, otherHitObject))
-                        break;
-
-                    if (hitObject is Circle || otherHitObject is Circle)
-                    {
-                        if (ShouldStack(hitObject, otherHitObject))
-                        {
-                            if (otherHitObject is Slider || otherHitObject.isOnSlider)
-                                hitObject.isOnSlider = true;
-
-                            // Sliders are never less than 0 stack index.
-                            // Circles go below 0 when stacked under slider tails.
-                            if (hitObject is { stackIndex: < 0, isOnSlider: false })
-                            {
-                                // Objects stacked under slider tails will continue to stack downwards.
-                                otherHitObject.stackIndex = hitObject.stackIndex - 1;
-                                wasChanged = true;
-
-                                break;
-                            }
-
-                            hitObject.stackIndex = otherHitObject.stackIndex + 1;
-                            wasChanged = true;
-
-                            break;
-                        }
-
-                        if (IsStacked(hitObject, otherHitObject))
-                            break;
-                    }
-
-                    if (hitObject is not Slider slider)
-                        continue;
-
-                    if (ShouldStackTail(slider, otherHitObject))
-                    {
-                        // Slider tail on circle means the circle moves down,
-                        // whereas slider tail on slider head means the first slider moves up.
-                        // Only sliders later in time can move sliders earlier in time.
-                        if (otherHitObject is Slider || otherHitObject.isOnSlider)
-                        {
-                            slider.isOnSlider = true;
-                            slider.stackIndex = otherHitObject.stackIndex + 1;
-                        }
-                        else
-                        {
-                            otherHitObject.stackIndex = slider.stackIndex - 1;
-                        }
-
-                        wasChanged = true;
-
-                        break;
-                    }
-
-                    if (IsStackedTail(slider, otherHitObject))
-                        break;
-                }
-            } while (wasChanged);
-        }
-
-        /// <summary> Returns whether two stackable objects could be stacked. </summary>
-        private bool CanStack(Stackable stackable, Stackable otherStackable)
-        {
-            var isNearInTime = MeetsStackTime(stackable, otherStackable);
-            var isNearInSpace = MeetsStackDistance(stackable, otherStackable);
-
-            return isNearInTime && isNearInSpace;
-        }
-
-        /// <summary> Returns whether two stackable objects are currently stacked. </summary>
-        private bool IsStacked(Stackable stackable, Stackable otherStackable)
-        {
-            var isAlreadyStacked = stackable.stackIndex == otherStackable.stackIndex + 1;
-
-            return CanStack(stackable, otherStackable) && isAlreadyStacked;
-        }
-
-        /// <summary> Returns whether two stackable objects should be stacked, but currently are not. </summary>
-        private bool ShouldStack(Stackable stackable, Stackable otherStackable) =>
-            CanStack(stackable, otherStackable) && !IsStacked(stackable, otherStackable);
-
-        /// <summary>
-        ///     Returns whether a stackable following a slider could be stacked under the tail
-        ///     (or over in case of slider and slider).
-        /// </summary>
-        private bool CanStackTail(Slider slider, Stackable stackable)
-        {
-            double distanceSq = Vector2.DistanceSquared(
-                stackable.UnstackedPosition,
-                slider.EdgeAmount % 2 == 0 ? slider.UnstackedPosition : slider.UnstackedEndPosition
-            );
-
-            var isNearInTime = MeetsStackTime(slider, stackable);
-            var isNearInSpace = distanceSq < 3 * 3;
-
-            return isNearInTime && isNearInSpace && slider.time < stackable.time;
-        }
-
-        /// <summary>
-        ///     Returns whether a stackable following a slider is stacked under the tail
-        ///     (or over in case of slider and slider).
-        /// </summary>
-        private bool IsStackedTail(Slider slider, Stackable stackable)
-        {
-            var isAlreadyStacked = slider.stackIndex == stackable.stackIndex + 1;
-
-            return CanStackTail(slider, stackable) && isAlreadyStacked;
-        }
-
-        /// <summary>
-        ///     Returns whether a stackable following a slider should be stacked under the slider tail
-        ///     (or slider over the head in case of slider and slider), but currently is not.
-        /// </summary>
-        private bool ShouldStackTail(Slider slider, Stackable stackable) =>
-            CanStackTail(slider, stackable) && !IsStackedTail(slider, stackable);
-
-        /// <summary>
-        ///     Returns whether two stackable objects are close enough in time to be stacked. Measures from start to start
-        ///     time.
-        /// </summary>
-        private bool MeetsStackTime(Stackable stackable, Stackable otherStackable) =>
-            otherStackable.time - stackable.time <= StackTimeThreshold();
-
-        /// <summary> Returns whether two stackable objects are close enough in space to be stacked. Measures from head to head. </summary>
-        private static bool MeetsStackDistance(Stackable stackable, Stackable otherStackable) =>
-            Vector2.DistanceSquared(stackable.UnstackedPosition, otherStackable.UnstackedPosition)
-            < 3 * 3;
-
-        /// <summary> Returns how far apart in time two objects can be and still be able to stack. </summary>
-        private double StackTimeThreshold() =>
-            DifficultySettings.GetFadeInTime() * GeneralSettings.stackLeniency * 0.1;
-
-        /*
          *  Helper Methods
          */
 
@@ -752,9 +598,10 @@ namespace MapsetVerifier.Parser.Objects
 
         /// <summary>
         ///     Returns the timing line whose slider velocity an object starting at the given time plays with, O(logn).
-        ///     Line offsets count as whole milliseconds here: a green line at 83124.33 already applies to a slider at
-        ///     83124. Slider lengths saved by the editor only snap that way, so objects pasted into a difficulty with
-        ///     decimal line offsets would otherwise read as unsnapped or overlapping.
+        ///     <para />
+        ///     The game compares exact offsets: a green line at 83124.33 does not apply to a slider at 83124, which
+        ///     keeps the velocity of the line before it. Sliders pasted next to decimal line offsets really do end
+        ///     off their snap in game, so this is not rounded to whole milliseconds.
         /// </summary>
         public TimingLine? GetSliderVelocityLine(double time)
         {
@@ -763,7 +610,7 @@ namespace MapsetVerifier.Parser.Objects
             if (list.Count == 0)
                 return null;
 
-            var index = BinaryTimeSearch(list, line => Math.Floor(line.Offset), time);
+            var index = BinaryTimeSearch(list, line => line.Offset, time);
 
             return index < 0 ? list[0] : list[index];
         }
@@ -958,41 +805,24 @@ namespace MapsetVerifier.Parser.Objects
         }
 
         /// <summary> Returns the current combo colour number, starts at 0. </summary>
+        /// <remarks>
+        ///     Taken from the game, so spinners, colour skips and the first object after a spinner all count the way
+        ///     the player sees them. Always 0 in taiko and mania, which have no combo colours.
+        /// </remarks>
         public int GetComboColourIndex(double time)
         {
-            var combo = 0;
+            var colourCount = ColourSettings.combos.Count;
+            var hitObject = GetHitObject(time);
 
-            foreach (var hitObject in HitObjects)
-            {
-                if (hitObject.time > time)
-                    break;
+            if (
+                colourCount == 0
+                || hitObject == null
+                || hitObject.time > time
+                || hitObject.GameComboIndex is not { } combo
+            )
+                return 0;
 
-                // ignore spinners
-                if (!hitObject.HasType(HitObject.Types.Spinner))
-                {
-                    var reverses = 0;
-
-                    // has new combo
-                    if (hitObject.HasType(HitObject.Types.NewCombo))
-                        reverses += 1;
-
-                    // accounts for the combo colour skips
-                    for (var bit = 0x10; bit < 0x80; bit <<= 1)
-                        if (((int)hitObject.type & bit) > 0)
-                            reverses += (int)Math.Floor(bit / 16.0f);
-
-                    // counts up and wraps around
-                    for (var l = 0; l < reverses; l++)
-                    {
-                        combo += 1;
-
-                        if (combo >= ColourSettings.combos.Count)
-                            combo = 0;
-                    }
-                }
-            }
-
-            return combo;
+            return (combo % colourCount + colourCount) % colourCount;
         }
 
         /// <summary>
@@ -1787,6 +1617,7 @@ namespace MapsetVerifier.Parser.Objects
             if (GeneralSettings.mode == Mode.Catch)
             {
                 var catchHitObjects = hitObjects.Cast<ICatchHitObject>().ToList();
+                GameCatchObjects.Apply(catchHitObjects, this);
                 HitObjectDistanceCalculator.CalculateDistances(catchHitObjects, this);
             }
 

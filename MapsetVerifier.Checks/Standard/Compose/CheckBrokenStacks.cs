@@ -67,7 +67,7 @@ namespace MapsetVerifier.Checks.Standard.Compose
             var maxDistance =
                 beatmap.DifficultySettings.GetCircleRadius() * BrokenStackRadiusFraction;
             var stackTime =
-                beatmap.DifficultySettings.GetFadeInTime()
+                beatmap.DifficultySettings.GetApproachTime()
                 * beatmap.GeneralSettings.stackLeniency
                 * 0.1;
 

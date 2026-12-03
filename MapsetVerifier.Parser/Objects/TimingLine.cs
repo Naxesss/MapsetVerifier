@@ -34,6 +34,13 @@ namespace MapsetVerifier.Parser.Objects
 
         // might not be explicit (depending on inherited or not)
         public double SvMult { get; }
+
+        /// <summary>
+        ///     False when the line's beat length is written as NaN, which the game reads as sliders under it having
+        ///     no ticks. Mappers use this to make long sliders without them.
+        /// </summary>
+        public bool GeneratesTicks { get; }
+
         private int TimingLineIndex { get; set; }
 
         public TimingLine(string[] args, Beatmap beatmap)
@@ -54,6 +61,7 @@ namespace MapsetVerifier.Parser.Objects
 
             // may not be explicit
             SvMult = GetSvMult(args);
+            GeneratesTicks = !double.IsNaN(double.Parse(args[1], CultureInfo.InvariantCulture));
         }
 
         /// <summary> Returns the offset of the line. </summary>
@@ -100,9 +108,9 @@ namespace MapsetVerifier.Parser.Objects
         /// <summary>
         ///     Returns the slider velocity multiplier (1 for uninherited lines).
         ///     <para />
-        ///     Deliberately unclamped. The 0.1x - 10x range is an editor input limit, not a parsing limit; values outside
-        ///     it can be written by hand and are honoured by the game, so clamping here would desync slider durations,
-        ///     scroll speeds and SV comparisons from the actual beatmap.
+        ///     Deliberately unclamped, as the limit depends on the mode. osu! and catch play sliders within 0.1x - 10x,
+        ///     while osu!stable lets taiko and mania go down to 0.01x, which ranked maps rely on. The clamp for slider
+        ///     durations is applied in <see cref="HitObjects.Slider" />.
         /// </summary>
         public double GetSvMult(string[] args)
         {

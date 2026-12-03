@@ -73,7 +73,7 @@ namespace MapsetVerifier.Checks.Standard.Compose
             double tooCloseThreshold = beatmap.DifficultySettings.GetCircleRadius() / 3;
 
             // Represents the duration the reverse arrow is fully opaque.
-            var opaqueTime = beatmap.DifficultySettings.GetPreemptTime();
+            var opaqueTime = beatmap.DifficultySettings.GetOpaqueTime();
 
             foreach (var hitObject in beatmap.HitObjects)
             {

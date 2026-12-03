@@ -40,20 +40,22 @@ SliderTickRate:1
     }
 
     [Theory]
+    [InlineData(999.5)]
     [InlineData(1000)]
-    [InlineData(1000.33)]
-    [InlineData(1000.98)]
-    public void GreenLineWithinTheSameMillisecondAppliesToTheSlider(double greenLineOffset)
+    public void GreenLineAtOrBeforeTheSliderAppliesToIt(double greenLineOffset)
     {
         var slider = CreateSlider(greenLineOffset);
 
         Assert.InRange(slider.EndTime, 1333, 1334);
     }
 
+    // The game compares exact offsets, so even a fraction of a millisecond later is too late, and the
+    // slider keeps the velocity of the line before it.
     [Theory]
+    [InlineData(1000.33)]
+    [InlineData(1000.98)]
     [InlineData(1001)]
-    [InlineData(1001.2)]
-    public void GreenLineInALaterMillisecondDoesNotApplyToTheSlider(double greenLineOffset)
+    public void GreenLineAfterTheSliderDoesNotApplyToIt(double greenLineOffset)
     {
         var slider = CreateSlider(greenLineOffset);
 

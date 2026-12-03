@@ -130,13 +130,13 @@ public class SettingsParsingTests
     }
 
     [Theory]
-    [InlineData(0, 54.4)]
-    [InlineData(4, 36.48)]
-    [InlineData(5, 32)]
-    [InlineData(10, 9.6)]
+    // 32 times the object scale, which includes a small rounding allowance of the game's.
+    [InlineData(0, 54.422)]
+    [InlineData(4, 36.495)]
+    [InlineData(5, 32.013)]
+    [InlineData(10, 9.604)]
     public void CircleRadius(float circleSize, double expected)
     {
-        // 54.4 - 4.48 * CS
         Assert.Equal(expected, DifficultySettings.GetCircleRadius(circleSize), 3);
         Assert.Equal(
             expected,
@@ -146,13 +146,27 @@ public class SettingsParsingTests
     }
 
     [Theory]
-    [InlineData(0, 1800)]
-    [InlineData(5, 1200)]
-    [InlineData(8, 750)]
-    [InlineData(10, 450)]
-    public void DifficultyRange_InterpolatesOnBothSidesOfTheMiddle(double ar, double expected)
+    // Objects are fully opaque from two thirds of the approach time on, like in osu!stable.
+    [InlineData(0, 1800, 600)]
+    [InlineData(5, 1200, 400)]
+    [InlineData(8, 750, 250)]
+    [InlineData(10, 450, 150)]
+    public void ApproachAndOpaqueTime(float approachRate, double approach, double opaque)
     {
-        Assert.Equal(expected, DifficultySettings.DifficultyRange(ar, (450, 1200, 1800)), 6);
+        var settings = new DifficultySettings([$"ApproachRate:{approachRate}"]);
+
+        Assert.Equal(approach, settings.GetApproachTime(), 6);
+        Assert.Equal(opaque, settings.GetOpaqueTime(), 6);
+    }
+
+    [Fact]
+    public void ApproachTime_FollowsAChangedApproachRate()
+    {
+        var settings = new DifficultySettings(["ApproachRate:5"]);
+        Assert.Equal(1200, settings.GetApproachTime(), 6);
+
+        settings.approachRate = 10;
+        Assert.Equal(450, settings.GetApproachTime(), 6);
     }
 
     [Fact]

@@ -198,6 +198,99 @@ public class HitObjectDistanceCalculatorTests
         Assert.Equal(CatchMovementType.Hyperdash, objects[0].MovementType);
     }
 
+    /// <summary>
+    /// Drops have to sit exactly where the game puts them, as a few pixels decide on a hyperdash. This
+    /// slider is made of straight pieces joined by red anchors, so every drop can be worked out by hand.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 156.03f)]
+    [InlineData(4, 441.07f)]
+    [InlineData(7, 72.99f)]
+    [InlineData(10, 19.0f)]
+    public void DropsFollowTheExactPath(int drop, float expectedX)
+    {
+        var objects = CalculateFor(
+            "36,352,1000,6,0,B|479:86|479:86|35:330|35:330|20:34|20:34|18:194,1,1474.875"
+        );
+
+        var drops = objects
+            .OfType<JuiceStream.JuiceStreamPart>()
+            .Where(part => part.Kind == JuiceStream.JuiceStreamPart.PartKind.Drop)
+            .ToList();
+
+        Assert.Equal(expectedX, drops[drop - 1].Position.X, 0.05f);
+    }
+
+    /// <summary>
+    /// The game only remembers whether the last movement went right, so standing still counts as
+    /// going left. Standing still briefly after nearly running out of catcher to the left keeps
+    /// what little was left over, while the same pattern to the right gets the full width back.
+    /// </summary>
+    [Fact]
+    public void StandingStill_CountsAsGoingLeftForHyperdashes()
+    {
+        // 156 px in 100 ms leaves 0.68 px of catcher, 62 ms of standing still grows that to
+        // 58.51 px rather than the full 60.85 px, which a 155 px jump in 100 ms then exceeds.
+        var left = CalculateFor(
+            CatchTestBeatmap.Circle(1000, 400),
+            CatchTestBeatmap.Circle(1100, 244),
+            CatchTestBeatmap.Circle(1162, 244),
+            CatchTestBeatmap.Circle(1262, 89)
+        );
+        var right = CalculateFor(
+            CatchTestBeatmap.Circle(1000, 112),
+            CatchTestBeatmap.Circle(1100, 268),
+            CatchTestBeatmap.Circle(1162, 268),
+            CatchTestBeatmap.Circle(1262, 423)
+        );
+
+        Assert.Equal(CatchMovementType.Hyperdash, left[2].MovementType);
+        Assert.NotEqual(CatchMovementType.Hyperdash, right[2].MovementType);
+    }
+
+    /// <summary>
+    /// Spinners take no part in hyperdashes: the game looks straight past the bananas to the next
+    /// fruit, so a jump across a short spinner can still be a hyperdash.
+    /// </summary>
+    [Fact]
+    public void HyperdashesGoStraightOverSpinners()
+    {
+        var objects = CalculateFor(
+            CatchTestBeatmap.Circle(1000, 0),
+            CatchTestBeatmap.Spinner(1020, 1040),
+            CatchTestBeatmap.Circle(1062, 300)
+        );
+
+        Assert.Equal(CatchMovementType.Hyperdash, objects[0].MovementType);
+        Assert.Equal(CatchMovementType.Walk, objects[1].MovementType);
+    }
+
+    /// <summary>
+    /// A slider part can land after an object that starts later than its slider. Movements follow
+    /// the order things are caught in, so the fruit at 1500 comes before the tail at 1500.5.
+    /// </summary>
+    [Fact]
+    public void SliderPartsAreOrderedAmongOtherObjects()
+    {
+        var objects = CalculateFor(
+            "100,192,1000,2,0,L|200:192,1,140.14",
+            CatchTestBeatmap.Circle(1500, 300)
+        );
+
+        var order = objects
+            .Where(o => o is not Bananas)
+            .OrderBy(o => o.Time)
+            .Select(o => o.GetNoteTypeName())
+            .ToList();
+        var fruit = objects.First(o => o.GetNoteTypeName() == "Fruit");
+        var tail = objects.First(o => o.GetNoteTypeName() == "Slider tail");
+
+        Assert.Equal(["Slider head", "Fruit", "Slider tail"], order);
+        // The fruit moves on to the tail, rather than the tail to the fruit.
+        Assert.Equal(CatchNoteDirection.Left, fruit.NoteDirection);
+        Assert.True(float.IsPositiveInfinity(tail.DistanceToHyper));
+    }
+
     private static List<ICatchHitObject> CalculateFor(params string[] hitObjects) =>
         CatchTestBeatmap.Create(circleSize: 4, hitObjects).GetCatchHitObjects(true);
 
@@ -229,7 +322,10 @@ public class HitObjectDistanceCalculatorTests
         Assert.Equal(3.6f, objects[1].DistanceToDash, 0.1f);
     }
 
-    /// <summary> Left and right are the same to the catcher. </summary>
+    /// <summary>
+    /// Left and right are the same to the catcher, as long as it keeps moving. Standing still is
+    /// the one exception, see <see cref="StandingStill_CountsAsGoingLeftForHyperdashes"/>.
+    /// </summary>
     [Fact]
     public void MirroredPatterns_HaveTheSameMovements()
     {
@@ -238,9 +334,15 @@ public class HitObjectDistanceCalculatorTests
         for (var pattern = 0; pattern < 50; pattern++)
         {
             var time = 1000;
+            var x = 32;
             var objects = Enumerable
                 .Range(0, 40)
-                .Select(_ => (Time: time += random.Next(1, 5) * 62, X: random.Next(0, 8) * 64 + 32))
+                .Select(_ =>
+                {
+                    // Every object somewhere else than the one before, so the catcher never stands still.
+                    x = (x + random.Next(1, 8) * 64) % 512;
+                    return (Time: time += random.Next(1, 5) * 62, X: x);
+                })
                 .ToArray();
 
             var plain = CalculateFor(

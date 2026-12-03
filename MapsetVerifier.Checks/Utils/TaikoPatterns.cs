@@ -85,8 +85,7 @@ public static class TaikoPatterns
         if (line == null)
             return 0;
 
-        // The line may be up to a millisecond later than the note, see GetSliderVelocityLine.
-        var timing = note.beatmap.GetTimingLine<UninheritedLine>(Math.Max(note.time, line.Offset));
+        var timing = note.beatmap.GetTimingLine<UninheritedLine>(note.time);
 
         return timing == null
             ? 0

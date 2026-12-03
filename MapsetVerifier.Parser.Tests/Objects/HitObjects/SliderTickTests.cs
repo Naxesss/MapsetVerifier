@@ -91,6 +91,13 @@ SliderTickRate:{tickRate}
         Assert.Equal(expectedTicks, CreateSlider(lengthAndSlides).SliderTickTimes.Count);
     }
 
+    // A green line written as NaN plays at 1x but leaves the sliders under it without ticks.
+    [Fact]
+    public void GreenLineWrittenAsNaN_RemovesTicks()
+    {
+        Assert.Empty(CreateSlider("480:1", svLineBeatLength: double.NaN).SliderTickTimes);
+    }
+
     [Theory]
     // From file format 8, a tick interval lasts the same time at any velocity. At 2x this path takes
     // 333.33 ms and ends right as the first tick would land, so it has none.
