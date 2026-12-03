@@ -6,9 +6,10 @@ namespace MapsetVerifier.Checks.Tests.Standard.Compose;
 
 public class CheckObscuredReverseTests
 {
-    private static List<Issue> Run(int x, int y, int time = 1300, int slides = 2)
+    private static List<Issue> Run(int x, int y, int time = 1400, int slides = 2)
     {
-        // One beat to the right, so the reverse is at (240, 100) and 1500 ms.
+        // One beat to the right, so the reverse is at (240, 100) and 1500 ms. At AR 9 the reverse arrow is fully
+        // opaque for the 200 ms before it.
         using var context = CheckTestContext.CreateFromOsu(
             new OsuBuilder()
                 .CircleSize(4)

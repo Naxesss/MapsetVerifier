@@ -235,17 +235,18 @@ public class OsuOverlapChecksTests
     [Fact]
     public void CircleOverlappingOneFurtherBack_IsOnlyReportedIfMostlyCovered()
     {
+        // Half a beat apart, so the first is still fully opaque, which at AR 5 is for 400 ms.
         using var covered = Create(
             "Normal",
             TestHitObjects.Circle(1000, 100),
-            TestHitObjects.Circle(1000 + Beat, 250),
-            TestHitObjects.Circle(1000 + Beat * 2, 115)
+            TestHitObjects.Circle(1000 + Beat / 2, 250),
+            TestHitObjects.Circle(1000 + Beat, 115)
         );
         using var touching = Create(
             "Normal",
             TestHitObjects.Circle(1000, 100),
-            TestHitObjects.Circle(1000 + Beat, 250),
-            TestHitObjects.Circle(1000 + Beat * 2, 140)
+            TestHitObjects.Circle(1000 + Beat / 2, 250),
+            TestHitObjects.Circle(1000 + Beat, 140)
         );
 
         Assert.Single(EndIssues(covered));

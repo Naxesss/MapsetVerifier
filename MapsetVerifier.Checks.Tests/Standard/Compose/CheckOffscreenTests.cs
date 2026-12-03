@@ -6,8 +6,8 @@ namespace MapsetVerifier.Checks.Tests.Standard.Compose;
 
 public class CheckOffscreenTests
 {
-    // At CS 5 the circle radius is exactly 32, so with the lower limit at 428 an object is
-    // offscreen from y 397 onwards, and borderline at y 396.
+    // At CS 5 the circle radius is a little over 32, so with the lower limit at 428 an object is
+    // offscreen from y 396 onwards, and borderline at y 395.
     private static CheckTestContext CreateContext(params string[] hitObjects) =>
         CheckTestContext.CreateFromOsu(
             new OsuBuilder()
@@ -36,19 +36,19 @@ public class CheckOffscreenTests
     }
 
     [Fact]
-    public void CircleTouchingBottomEdge_FlagsBorderlineWarning()
+    public void CircleAlmostTouchingBottomEdge_FlagsBorderlineWarning()
     {
-        using var context = CreateContext(TestHitObjects.Circle(1000, y: 396));
+        using var context = CreateContext(TestHitObjects.Circle(1000, y: 395));
 
         var issue = Assert.Single(context.RunBeatmapCheck<CheckOffscreen>("Test"));
         Assert.Equal(Issue.Level.Warning, issue.level);
-        Assert.Contains("Circle is only 0 px away from being offscreen", issue.message);
+        Assert.Contains("Circle is only 0.98 px away from being offscreen", issue.message);
     }
 
     [Fact]
     public void CircleJustOutsideBorderlineMargin_DoesNotFlag()
     {
-        using var context = CreateContext(TestHitObjects.Circle(1000, y: 395));
+        using var context = CreateContext(TestHitObjects.Circle(1000, y: 394));
 
         Assert.Empty(context.RunBeatmapCheck<CheckOffscreen>("Test"));
     }
@@ -64,7 +64,7 @@ public class CheckOffscreenTests
 
         var issue = Assert.Single(context.RunBeatmapCheck<CheckOffscreen>("Test"));
         Assert.Equal(Issue.Level.Warning, issue.level);
-        Assert.Contains("Slider tail is only 0.5 px away from being offscreen", issue.message);
+        Assert.Contains("Slider tail is only 0.48 px away from being offscreen", issue.message);
     }
 
     [Fact]
@@ -80,42 +80,42 @@ public class CheckOffscreenTests
     }
 
     [Fact]
-    public void SliderTailTouchingBottomEdge_FlagsBorderlineWarningOnce()
+    public void SliderTailAlmostTouchingBottomEdge_FlagsBorderlineWarningOnce()
     {
         using var context = CreateContext(
-            TestHitObjects.Slider(1000, curvePoints: "256:396", length: 96, y: 300)
+            TestHitObjects.Slider(1000, curvePoints: "256:396", length: 95, y: 300)
         );
 
         var issue = Assert.Single(context.RunBeatmapCheck<CheckOffscreen>("Test"));
         Assert.Equal(Issue.Level.Warning, issue.level);
-        Assert.Contains("Slider tail is only 0 px away from being offscreen", issue.message);
+        Assert.Contains("Slider tail is only 0.98 px away from being offscreen", issue.message);
     }
 
     [Fact]
-    public void SliderTailTouchingRightEdge_FlagsBorderlineWarning()
+    public void SliderTailAlmostTouchingRightEdge_FlagsBorderlineWarning()
     {
-        // The right limit is 579, so with a radius of 32 the body reaches the edge at x 547,
-        // which is outside the playfield and therefore not moved back in by the game.
+        // The right limit is 579, so with a radius of a little over 32 the body almost reaches the edge at
+        // x 546, which is outside the playfield and therefore not moved back in by the game.
         using var context = CreateContext(
-            TestHitObjects.Slider(1000, curvePoints: "547:192", length: 291, x: 256)
+            TestHitObjects.Slider(1000, curvePoints: "546:192", length: 290, x: 256)
         );
 
         var issue = Assert.Single(context.RunBeatmapCheck<CheckOffscreen>("Test"));
         Assert.Equal(Issue.Level.Warning, issue.level);
-        Assert.Contains("Slider tail is only 0 px away from being offscreen", issue.message);
+        Assert.Contains("Slider tail is only 0.98 px away from being offscreen", issue.message);
     }
 
     [Fact]
-    public void SliderBodyTouchingBottomEdge_FlagsBorderlineWarning()
+    public void SliderBodyAlmostTouchingBottomEdge_FlagsBorderlineWarning()
     {
         // Reverses back to the head, so only the body itself comes close to the edge.
         using var context = CreateContext(
-            TestHitObjects.Slider(1000, curvePoints: "256:396", slides: 2, length: 96, y: 300)
+            TestHitObjects.Slider(1000, curvePoints: "256:396", slides: 2, length: 95, y: 300)
         );
 
         var issue = Assert.Single(context.RunBeatmapCheck<CheckOffscreen>("Test"));
         Assert.Equal(Issue.Level.Warning, issue.level);
-        Assert.Contains("Slider body is only 0 px away from being offscreen", issue.message);
+        Assert.Contains("Slider body is only 0.98 px away from being offscreen", issue.message);
     }
 
     [Fact]

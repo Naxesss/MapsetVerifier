@@ -9,7 +9,7 @@ public class CheckCloseOverlapTests
 {
     private static List<Issue> Run(int distance, int ms, string version = "Easy")
     {
-        // The radius at CS 5 is 32, so circles touch at 64 px.
+        // The radius at CS 5 is a little over 32, so circles 65 px apart just miss each other.
         using var context = CheckTestContext.CreateFromOsu(
             new OsuBuilder()
                 .Version(version)
@@ -25,11 +25,11 @@ public class CheckCloseOverlapTests
     }
 
     [Theory]
-    [InlineData(64, 124, Issue.Level.Problem)]
-    [InlineData(64, 125, Issue.Level.Warning)]
-    [InlineData(64, 187, Issue.Level.Warning)]
-    [InlineData(64, 188, null)]
-    [InlineData(63, 100, null)] // Overlapping.
+    [InlineData(65, 124, Issue.Level.Problem)]
+    [InlineData(65, 125, Issue.Level.Warning)]
+    [InlineData(65, 187, Issue.Level.Warning)]
+    [InlineData(65, 188, null)]
+    [InlineData(64, 100, null)] // Overlapping.
     public void CloseInTimeWithoutOverlap(int distance, int ms, Issue.Level? expected)
     {
         var issues = Run(distance, ms);
@@ -46,7 +46,7 @@ public class CheckCloseOverlapTests
     [InlineData("Hard", false)]
     public void Normals_OnlyWithoutAnEasy(string version, bool expected)
     {
-        Assert.Equal(expected, Run(64, 100, version).Count == 1);
+        Assert.Equal(expected, Run(65, 100, version).Count == 1);
     }
 
     [Fact]

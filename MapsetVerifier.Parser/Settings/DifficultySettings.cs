@@ -1,5 +1,9 @@
 using System.Globalization;
 using MapsetVerifier.Parser.Statics;
+using osu.Game.Beatmaps;
+using osu.Game.Beatmaps.ControlPoints;
+using osu.Game.Rulesets.Objects.Legacy;
+using osu.Game.Rulesets.Osu.Objects;
 
 namespace MapsetVerifier.Parser.Settings
 {
@@ -67,28 +71,38 @@ namespace MapsetVerifier.Parser.Settings
                 ? float.Parse(value, CultureInfo.InvariantCulture)
                 : null;
 
-        /// <summary> Returns the radius of a circle or slider from the circle size. </summary>
+        /// <summary> Returns the radius of a circle or slider from the circle size, as the game works it out. </summary>
         public float GetCircleRadius() => GetCircleRadius(circleSize);
 
         public static float GetCircleRadius(float circleSize) =>
-            32.0f * (1.0f - 0.7f * (circleSize - 5) / 5);
+            OsuHitObject.OBJECT_RADIUS
+            * LegacyRulesetExtensions.CalculateScaleFromCircleSize(circleSize, applyFudge: true);
+
+        /// <summary> Returns how long before its time an object appears, as the game works it out. </summary>
+        public double GetApproachTime() => GameCircle().TimePreempt;
 
         /// <summary>
-        ///     Returns a value between the upper, middle, and lower ranges,
-        ///     based on the given difficulty value (0-10).
+        ///     Returns how long before its time an object is fully opaque. Objects finish fading in at two thirds of
+        ///     the approach time in osu!stable, which is kept here rather than the fixed 400 ms fade in of osu!lazer.
         /// </summary>
-        public static double DifficultyRange(
-            double difficulty,
-            (double min, double average, double max) range
-        ) =>
-            difficulty < 5
-                ? range.average + (range.max - range.average) * (5 - difficulty) / 5
-                : range.average - (range.average - range.min) * (difficulty - 5) / 5;
+        public double GetOpaqueTime() => GetApproachTime() / 3;
 
-        /// <summary> Returns the time from where the object begins fading in to where it is fully opaque. </summary>
-        public double GetFadeInTime() => DifficultyRange(approachRate, (450, 1200, 1800));
+        private (float ApproachRate, HitCircle Circle)? gameCircle;
 
-        /// <summary> Returns the time from where the object is fully opaque to where it is on the timeline. </summary>
-        public double GetPreemptTime() => DifficultyRange(approachRate, (300, 800, 1200));
+        // The game works out its timings when an object is given the difficulty settings.
+        private HitCircle GameCircle()
+        {
+            if (gameCircle is { } cached && cached.ApproachRate == approachRate)
+                return cached.Circle;
+
+            var circle = new HitCircle();
+            circle.ApplyDefaults(
+                new ControlPointInfo(),
+                new BeatmapDifficulty { ApproachRate = approachRate }
+            );
+            gameCircle = (approachRate, circle);
+
+            return circle;
+        }
     }
 }

@@ -77,7 +77,7 @@ namespace MapsetVerifier.Checks.AllModes.Events
 
             foreach (var @break in beatmap.Breaks)
             {
-                var minEnd = beatmap.DifficultySettings.GetFadeInTime();
+                var minEnd = beatmap.DifficultySettings.GetApproachTime();
 
                 double diffStart = 0;
                 double diffEnd = 0;

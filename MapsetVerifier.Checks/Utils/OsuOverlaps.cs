@@ -62,8 +62,7 @@ public static class OsuOverlaps
         var objects = beatmap.HitObjects;
         var radius = beatmap.DifficultySettings.GetCircleRadius();
         var tolerance = radius * MaxBodyStickOut;
-        // Despite the name, this is how long an object is on screen before it's hit.
-        var visibleMs = beatmap.DifficultySettings.GetFadeInTime();
+        var visibleMs = beatmap.DifficultySettings.GetApproachTime();
         var paths = new Dictionary<Slider, List<Vector2>>();
 
         for (var i = 1; i < objects.Count; ++i)
@@ -111,8 +110,7 @@ public static class OsuOverlaps
     {
         var objects = beatmap.HitObjects;
         var diameter = beatmap.DifficultySettings.GetCircleRadius() * 2;
-        // Despite the name, this is how long an object is fully opaque before it's hit.
-        var opaqueMs = beatmap.DifficultySettings.GetPreemptTime();
+        var opaqueMs = beatmap.DifficultySettings.GetOpaqueTime();
 
         for (var i = 1; i < objects.Count; ++i)
         {
