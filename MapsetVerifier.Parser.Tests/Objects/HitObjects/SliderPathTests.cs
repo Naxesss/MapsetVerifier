@@ -8,12 +8,11 @@ namespace MapsetVerifier.Parser.Tests.Objects.HitObjects;
 
 public class SliderPathTests
 {
-    // A circle right after a slider on the same spot stacks the slider, shifting its position.
+    // A circle right after a slider on the same spot stacks the slider, shifting its position. Not for
+    // sliders with a repeat: those end where they start, so the circle stacks under the tail instead.
     [Theory]
     [InlineData("100,100,1000,2,0,L|150:100|200:150,1,120")]
-    [InlineData("100,100,1000,2,0,L|150:100|200:150,2,120")]
     [InlineData("100,100,1000,2,0,B|150:50|200:150|250:100,1,120")]
-    [InlineData("100,100,1000,2,0,B|150:50|200:150|250:100,2,120")]
     [InlineData("100,100,1000,2,0,P|150:50|200:100,1,120")]
     [InlineData("100,100,1000,2,0,C|150:50|200:100|250:50,1,120")]
     public void Path_IsTheSameWhetherOrNotTheSliderIsStacked(string hitObject)

@@ -1,10 +1,10 @@
-﻿using System.Numerics;
+using System.Numerics;
+using osu.Game.Rulesets.Objects.Legacy;
 
 namespace MapsetVerifier.Parser.Objects.HitObjects
 {
     public class Stackable : HitObject
     {
-        public bool isOnSlider;
         public int stackIndex;
 
         protected Stackable(string[] args, Beatmap beatmap)
@@ -16,7 +16,13 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
         private Vector2 GetStackedPosition(Vector2 position) =>
             new(position.X + GetStackOffset(), position.Y + GetStackOffset());
 
+        /// <summary> How far each stacked object moves up and left, as the game works it out. </summary>
         private float GetStackOffset() =>
-            stackIndex * (int)beatmap.DifficultySettings.GetCircleRadius() * -0.1f;
+            stackIndex
+            * LegacyRulesetExtensions.CalculateScaleFromCircleSize(
+                beatmap.DifficultySettings.circleSize,
+                applyFudge: true
+            )
+            * -6.4f;
     }
 }

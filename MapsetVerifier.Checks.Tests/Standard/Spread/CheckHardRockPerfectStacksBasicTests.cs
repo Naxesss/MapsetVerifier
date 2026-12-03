@@ -92,4 +92,34 @@ public class CheckHardRockPerfectStacksBasicTests
             )
         );
     }
+
+    [Fact]
+    public void CircleOnTheHeadOfAShortSlider_StacksFromTheEndOfTheSlider()
+    {
+        // 340 ms after the slider starts is beyond the 315 ms stack time with Hard Rock, but the slider ends after
+        // 250 ms, which is what the game measures from, so the two stack like they do without Hard Rock.
+        Assert.Empty(
+            Run(
+                4,
+                TestHitObjects.Slider(1000, "L", "300:100", 1, 70, 100, 100),
+                TestHitObjects.Circle(1340, 100, 100)
+            )
+        );
+    }
+
+    [Fact]
+    public void AlmostStackedWithoutHardRock_CanBeFarApartWithIt()
+    {
+        // Without Hard Rock the bottom of the stack lands 0.82 px from the first circle. Hard Rock mirrors the
+        // playfield, but stacks still go up and left, so with it they end up 13 px apart.
+        Assert.Empty(
+            Run(
+                4,
+                TestHitObjects.Circle(1000, 324, 262),
+                TestHitObjects.Circle(1230, 332, 269),
+                TestHitObjects.Circle(1345, 332, 269),
+                TestHitObjects.Circle(1460, 332, 269)
+            )
+        );
+    }
 }

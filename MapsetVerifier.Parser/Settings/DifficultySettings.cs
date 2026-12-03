@@ -25,12 +25,6 @@ namespace MapsetVerifier.Parser.Settings
         public float sliderMultiplier;
         public float sliderTickRate;
 
-        /// <summary>
-        ///     The slider multiplier at full precision, as the game works out slider timing from it in doubles.
-        ///     Only for where a hair of a millisecond matters, like catch hyperdashes.
-        /// </summary>
-        public double exactSliderMultiplier;
-
         /// <summary> The settings as written, rather than limited to what the game plays. </summary>
         public Unlimited unlimited;
 
@@ -57,10 +51,6 @@ namespace MapsetVerifier.Parser.Settings
             );
 
             sliderMultiplier = GetValue(lines, "SliderMultiplier", 1.4f, 0.4f, 3.6f);
-            exactSliderMultiplier = ParserStatic.GetValue(lines, "SliderMultiplier")
-                is { } multiplier
-                ? Math.Clamp(double.Parse(multiplier, CultureInfo.InvariantCulture), 0.4, 3.6)
-                : 1.4;
             sliderTickRate = GetValue(lines, "SliderTickRate", 1, 0.5f, 8f);
         }
 
