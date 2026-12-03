@@ -1,8 +1,5 @@
-using System.Globalization;
 using MapsetVerifier.Parser.Objects.HitObjects;
 using osu.Framework.Utils;
-using osu.Game.Rulesets.Objects;
-using osu.Game.Rulesets.Objects.Types;
 using Vector2 = osuTK.Vector2;
 
 namespace MapsetVerifier.Checks.Utils;
@@ -144,101 +141,11 @@ public static class OsuReverseArrows
     /// </summary>
     internal static List<Vector2> GetPath(Slider slider)
     {
-        var path = new SliderPath(GetControlPoints(slider).ToArray(), slider.PixelLength);
+        var path = GameSliderPath.Create(slider);
         var points = new List<Vector2>();
 
         path.GetPathToProgress(points, 0, 1);
 
         return points;
     }
-
-    /// <summary>
-    ///     Reads the curves of a slider like the game does: every letter starts a new curve, as does a node
-    ///     in the same place as the one before it.
-    /// </summary>
-    private static List<PathControlPoint> GetControlPoints(Slider slider)
-    {
-        var start = slider.UnstackedPosition;
-        var origin = new Vector2(start.X, start.Y);
-        var segments = new List<(PathType Type, List<Vector2> Points)>();
-
-        foreach (var part in slider.code.Split(',')[5].Split('|'))
-        {
-            if (part.Length > 0 && char.IsLetter(part[0]))
-            {
-                segments.Add((GetPathType(part), segments.Count == 0 ? [Vector2.Zero] : []));
-                continue;
-            }
-
-            var node = part.Split(':');
-
-            if (node.Length < 2 || segments.Count == 0)
-                continue;
-
-            segments[^1]
-                .Points.Add(
-                    new Vector2(
-                        (int)double.Parse(node[0], CultureInfo.InvariantCulture),
-                        (int)double.Parse(node[1], CultureInfo.InvariantCulture)
-                    ) - origin
-                );
-        }
-
-        segments.RemoveAll(segment => segment.Points.Count == 0);
-
-        var controlPoints = new List<PathControlPoint>();
-
-        for (var i = 0; i < segments.Count; i++)
-        {
-            var (type, points) = segments[i];
-
-            if (type == PathType.PERFECT_CURVE)
-            {
-                // A curve ends where the next one starts.
-                var all = i + 1 < segments.Count ? [.. points, segments[i + 1].Points[0]] : points;
-
-                if (all.Count != 3)
-                    type = PathType.BEZIER;
-                else if (IsLinear(all[0], all[1], all[2]))
-                    type = PathType.LINEAR;
-            }
-
-            controlPoints.Add(new PathControlPoint(points[0], type));
-
-            for (var j = 1; j < points.Count; j++)
-            {
-                // The first of two nodes in the same place starts the new curve, and the second isn't needed.
-                // Catmull curves are always one curve, and a double node at the end has nothing to start.
-                if (
-                    j > 1
-                    && j < points.Count - 1
-                    && points[j] == points[j - 1]
-                    && type != PathType.CATMULL
-                )
-                {
-                    controlPoints[^1].Type = type;
-                    continue;
-                }
-
-                controlPoints.Add(new PathControlPoint(points[j]));
-            }
-        }
-
-        return controlPoints;
-    }
-
-    private static bool IsLinear(Vector2 a, Vector2 b, Vector2 c) =>
-        Precision.AlmostEquals(0, (b.Y - a.Y) * (c.X - a.X) - (b.X - a.X) * (c.Y - a.Y));
-
-    private static PathType GetPathType(string text) =>
-        text[0] switch
-        {
-            'B' when int.TryParse(text[1..], out var degree) && degree > 0 => PathType.BSpline(
-                degree
-            ),
-            'B' => PathType.BEZIER,
-            'L' => PathType.LINEAR,
-            'P' => PathType.PERFECT_CURVE,
-            _ => PathType.CATMULL,
-        };
 }
