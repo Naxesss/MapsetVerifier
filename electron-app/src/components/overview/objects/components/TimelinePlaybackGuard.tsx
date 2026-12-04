@@ -1,17 +1,29 @@
 import { Box } from '@mantine/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react';
 import { getWheelStepDirection } from '../hooks/useTimelineWheelSeek.ts';
 
 interface TimelinePlaybackGuardProps {
   adjustZoom: (direction: -1 | 1) => void;
   onStep: (direction: -1 | 1) => void;
+  /** The timeline's own drag, so it can still be dragged while it plays. */
+  pan: {
+    isPanningTimeline: boolean;
+    handleMouseDown: (event: ReactMouseEvent<HTMLDivElement>) => void;
+    handleMouseMove: (event: ReactMouseEvent<HTMLDivElement>) => void;
+    stopDragging: () => void;
+  };
 }
 
 /**
- * Laid over the timeline while it plays, which blocks dragging, its scrollbar and hover cards in one
- * go. A plain scroll is left alone so that it still scrolls the page.
+ * Laid over the timeline while it plays, which keeps clicks and hover cards off the moving rows.
+ * Dragging still works, and moves the song along with the view. A plain scroll is left alone so
+ * that it still scrolls the page.
  */
-export default function TimelinePlaybackGuard({ adjustZoom, onStep }: TimelinePlaybackGuardProps) {
+export default function TimelinePlaybackGuard({
+  adjustZoom,
+  onStep,
+  pan,
+}: TimelinePlaybackGuardProps) {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -40,5 +52,15 @@ export default function TimelinePlaybackGuard({ adjustZoom, onStep }: TimelinePl
     return () => element.removeEventListener('wheel', handleWheel);
   }, [adjustZoom, onStep]);
 
-  return <Box ref={ref} pos="absolute" inset={0} style={{ zIndex: 12 }} />;
+  return (
+    <Box
+      ref={ref}
+      pos="absolute"
+      inset={0}
+      onMouseDown={pan.handleMouseDown}
+      onMouseMove={pan.handleMouseMove}
+      onMouseUp={pan.stopDragging}
+      style={{ zIndex: 12, cursor: pan.isPanningTimeline ? 'grabbing' : 'grab' }}
+    />
+  );
 }

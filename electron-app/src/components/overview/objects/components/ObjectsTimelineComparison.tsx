@@ -51,13 +51,8 @@ export default function ObjectsTimelineComparison({
     stopPanning: () => pan.stopDragging(),
   });
 
-  const hitsoundAvailable = isHitsoundViewAvailable(controller.mode.activeMode);
-
   return (
-    <SectionCard
-      title="Timeline comparison"
-      actions={<ObjectsTimelineHelpButton showHitsoundSection={hitsoundAvailable} />}
-    >
+    <SectionCard title="Timeline comparison" actions={<ObjectsTimelineHelpButton />}>
       <Stack gap="md">
         <TimelineControllerProvider value={controller}>
           <ObjectsTimelineComparisonBody pan={pan} audioUrl={audioUrl} />

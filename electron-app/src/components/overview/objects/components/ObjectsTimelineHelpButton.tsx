@@ -4,14 +4,10 @@ import { useState } from 'react';
 import ObjectsTimelineHelpModal from './ObjectsTimelineHelpModal.tsx';
 
 type ObjectsTimelineHelpButtonProps = {
-  showHitsoundSection?: boolean;
   size?: 'xs' | 'sm';
 };
 
-export default function ObjectsTimelineHelpButton({
-  showHitsoundSection = true,
-  size = 'sm',
-}: ObjectsTimelineHelpButtonProps) {
+export default function ObjectsTimelineHelpButton({ size = 'sm' }: ObjectsTimelineHelpButtonProps) {
   const [opened, setOpened] = useState(false);
 
   return (
@@ -25,11 +21,7 @@ export default function ObjectsTimelineHelpButton({
         How to use
       </Button>
 
-      <ObjectsTimelineHelpModal
-        opened={opened}
-        onClose={() => setOpened(false)}
-        showHitsoundSection={showHitsoundSection}
-      />
+      <ObjectsTimelineHelpModal opened={opened} onClose={() => setOpened(false)} />
     </>
   );
 }

@@ -325,7 +325,7 @@ export class TimelinePlayer {
 
   private readonly handleScroll = () => {
     const { scroller } = this;
-    if (!scroller || this.playing) {
+    if (!scroller) {
       return;
     }
 
@@ -335,6 +335,12 @@ export class TimelinePlayer {
     }
 
     this.knownScrollLeft = scrollLeft;
+    if (this.playing) {
+      // Dragged while playing: the song moves with the view, picking up where it is let go.
+      this.seek(this.getTimeAtViewCentre(scrollLeft));
+      return;
+    }
+
     this.timeMs = this.getTimeAtViewCentre(scrollLeft);
     this.seekPending = true;
     this.writeCursor(Math.round(this.getCursorX(this.timeMs)));

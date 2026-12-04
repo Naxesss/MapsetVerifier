@@ -52,8 +52,8 @@ export default function ObjectsTimelineComparisonContent({
   audioUrl,
 }: ObjectsTimelineComparisonContentProps) {
   const controller = useTimelineController();
-  const { scrollRef, isPanningTimeline, handleMouseDown, handleMouseMove, stopDragging } =
-    useTimelinePan();
+  const pan = useTimelinePan();
+  const { scrollRef, isPanningTimeline, handleMouseDown, handleMouseMove, stopDragging } = pan;
   const { startTimeMs, endTimeMs, timelineWidth } = useTimelineScale();
   const { originX, endPaddingPx } = useTimelineEdges();
 
@@ -67,7 +67,7 @@ export default function ObjectsTimelineComparisonContent({
 
   const shownDifficulties = orderedDifficulties;
 
-  const { tickStep, setTickStep } = useTimelineScrollTickStep();
+  const { tickStep } = useTimelineScrollTickStep();
 
   const visibleDifficultiesForSnapTicks = useMemo(
     () =>
@@ -205,8 +205,6 @@ export default function ObjectsTimelineComparisonContent({
                 <TimelineShortcutHints
                   zoomActive={zoomModeActive}
                   scrollActive={scrollModeActive}
-                  tickStep={tickStep}
-                  onTickStepChange={setTickStep}
                 />
               )}
               {scrollModeExtra}
@@ -260,7 +258,9 @@ export default function ObjectsTimelineComparisonContent({
       )}
 
       <Box pos="relative">
-        {isPlaying && <TimelinePlaybackGuard adjustZoom={adjustZoom} onStep={stepPlayback} />}
+        {isPlaying && (
+          <TimelinePlaybackGuard adjustZoom={adjustZoom} onStep={stepPlayback} pan={pan} />
+        )}
         <Box
           ref={scrollRef}
           onMouseDown={handleMouseDown}
