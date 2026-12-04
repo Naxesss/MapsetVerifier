@@ -15,26 +15,31 @@ import {
   TIMELINE_VIEW_MODE_TRANSITION_EASING,
   TIMELINE_VIEW_MODE_TRANSITION_MS,
 } from '../constants.ts';
+import { useHitsoundCompare } from '../context/HitsoundCompareContext.tsx';
 import {
   useTimelineDisplay,
   useTimelinePan,
   useTimelineScale,
   useTimelineViewport,
 } from '../context/ObjectsTimelineContext.tsx';
+import { findNearestMomentTime, getDifficultyHitsounds } from '../hitsoundComparison.ts';
 import { type HitsoundLayerVisibility, type TimelineViewMode } from '../hitsoundUtils.ts';
 import { useElementVisibility } from '../hooks/useElementVisibility.ts';
 import {
   drawTimelineRow,
   findTimelineObjectHeadAtX,
   getTimelineTimestampAtX,
+  type DrawTimelineRowOptions,
   type TimelineObjectHeadHit,
 } from '../timelineDrawing.ts';
-import { buildSoundStripDrawCache } from '../timelineHitsoundDrawing.ts';
 import {
   buildTimelineRowDrawCache,
   formatEditorTimestamp,
+  getDifficultyKey,
   getTimelineCanvasTiles,
   getTimelineHighlightX,
+  getTimelineTimeFromX,
+  getTimelineX,
   type TimelineRowDrawCache,
 } from '../timelineUtils.ts';
 import type { ObjectsOverviewDifficulty } from '../../../../Types';
@@ -75,6 +80,7 @@ type TimelineCanvasTileProps = {
   viewMode: TimelineViewMode;
   hitsoundLayers?: HitsoundLayerVisibility;
   rowDrawCache: TimelineRowDrawCache;
+  hitsoundRow?: DrawTimelineRowOptions['hitsoundRow'];
 };
 
 const TimelineCanvasTile = memo(function TimelineCanvasTile({
@@ -89,6 +95,7 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
   viewMode,
   hitsoundLayers,
   rowDrawCache,
+  hitsoundRow,
 }: TimelineCanvasTileProps) {
   const draw = useCallback(
     (ctx: CanvasRenderingContext2D) => {
@@ -105,6 +112,7 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
         viewMode,
         hitsoundLayers,
         rowDrawCache,
+        hitsoundRow,
       });
     },
     [
@@ -112,6 +120,7 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
       endTimeMs,
       height,
       hitsoundLayers,
+      hitsoundRow,
       rowDrawCache,
       startTimeMs,
       theme,
@@ -130,6 +139,7 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
         endTimeMs,
         height,
         hitsoundLayers,
+        hitsoundRow,
         rowDrawCache,
         startTimeMs,
         theme,
@@ -144,6 +154,7 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
       endTimeMs,
       height,
       hitsoundLayers,
+      hitsoundRow,
       rowDrawCache,
       startTimeMs,
       theme,
@@ -176,6 +187,13 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
   );
 });
 
+/** A press that moves further than this is a pan, not a click on a moment. */
+const MOMENT_CLICK_SLOP_PX = 4;
+/** How far from a hit a click still picks it. */
+const MOMENT_PICK_RADIUS_PX = 8;
+/** Wide enough to frame the widest chip. */
+const MOMENT_MARKER_WIDTH = 22;
+
 function TimelineRow({ difficulty, height }: TimelineRowProps) {
   const openOsuTimestamp = useOpenOsuTimestamp();
   const theme = useMantineTheme();
@@ -193,22 +211,73 @@ function TimelineRow({ difficulty, height }: TimelineRowProps) {
       ),
     [canvasTiles, viewport.startX, viewport.endX]
   );
-  const rowDrawCache = useMemo(() => {
-    const cache = buildTimelineRowDrawCache(
-      difficulty.timelineObjects,
-      difficulty.timelineSamples,
-      viewMode === 'hitsounding',
-      difficulty.timingSegments
-    );
-    if (cache.hitsound) {
-      cache.soundStrip = buildSoundStripDrawCache(
-        difficulty.timelineSamples ?? [],
+  const rowDrawCache = useMemo(
+    () =>
+      buildTimelineRowDrawCache(
         difficulty.timelineObjects,
-        cache.hitsound.primaryEdgeMarkers
+        difficulty.timelineSamples,
+        difficulty.timingSegments
+      ),
+    [difficulty.timelineObjects, difficulty.timelineSamples, difficulty.timingSegments]
+  );
+  const hitsoundCompare = useHitsoundCompare();
+  const difficultyKey = getDifficultyKey(difficulty);
+  // Taken apart first, so selecting a moment does not redraw every row.
+  const hitsoundKind = hitsoundCompare?.getRowKind(difficultyKey) ?? 'lanes';
+  const hitsoundComparison = hitsoundCompare?.getComparison(difficultyKey) ?? null;
+  const referenceName = hitsoundCompare?.referenceDifficulty?.version ?? null;
+  const hitsoundRow = useMemo(
+    () =>
+      viewMode === 'hitsounding'
+        ? { kind: hitsoundKind, comparison: hitsoundComparison, referenceName }
+        : undefined,
+    [hitsoundComparison, hitsoundKind, referenceName, viewMode]
+  );
+  const selectedMomentMs =
+    viewMode === 'hitsounding' ? (hitsoundCompare?.selectedMomentMs ?? null) : null;
+  const referenceDifficulty = hitsoundCompare?.referenceDifficulty ?? null;
+  const setSelectedMomentMs = hitsoundCompare?.setSelectedMomentMs;
+  const pressRef = useRef<{ x: number; y: number } | null>(null);
+
+  // A click that did not pan picks the hit under the cursor, here or in the compared difficulty.
+  const handleMomentClick = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>) => {
+      const press = pressRef.current;
+      pressRef.current = null;
+      if (!setSelectedMomentMs || event.button !== 0 || !press) {
+        return;
+      }
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > MOMENT_CLICK_SLOP_PX) {
+        return;
+      }
+
+      const durationMs = Math.max(1, endTimeMs - startTimeMs);
+      const localX = event.clientX - event.currentTarget.getBoundingClientRect().left;
+      const timeMs = getTimelineTimeFromX(localX, startTimeMs, durationMs, timelineWidth);
+      const toleranceMs = (MOMENT_PICK_RADIUS_PX / timelineWidth) * durationMs;
+      const candidates = [getDifficultyHitsounds(difficulty)];
+      if (referenceDifficulty) {
+        candidates.push(getDifficultyHitsounds(referenceDifficulty));
+      }
+      const picked = findNearestMomentTime(candidates, timeMs, toleranceMs);
+      // Clicking the open moment again closes it.
+      setSelectedMomentMs(
+        picked !== null && selectedMomentMs !== null && Math.abs(picked - selectedMomentMs) < 1
+          ? null
+          : picked
       );
-    }
-    return cache;
-  }, [difficulty.timelineObjects, difficulty.timelineSamples, difficulty.timingSegments, viewMode]);
+    },
+    [
+      difficulty,
+      endTimeMs,
+      referenceDifficulty,
+      selectedMomentMs,
+      setSelectedMomentMs,
+      startTimeMs,
+      timelineWidth,
+    ]
+  );
+
   const [contextMenuState, setContextMenuState] = useState<{
     localX: number;
     localY: number;
@@ -310,6 +379,10 @@ function TimelineRow({ difficulty, height }: TimelineRowProps) {
     <Box
       ref={rowRef}
       onContextMenu={handleContextMenu}
+      onMouseDown={(event) => {
+        pressRef.current = { x: event.clientX, y: event.clientY };
+      }}
+      onClick={viewMode === 'hitsounding' ? handleMomentClick : undefined}
       onMouseMove={updateHeadHover}
       onMouseLeave={clearHeadHover}
       style={{
@@ -335,8 +408,33 @@ function TimelineRow({ difficulty, height }: TimelineRowProps) {
             viewMode={viewMode}
             hitsoundLayers={hitsoundLayers}
             rowDrawCache={rowDrawCache}
+            hitsoundRow={hitsoundRow}
           />
         ))}
+      {selectedMomentMs !== null && (
+        <Box
+          aria-hidden
+          style={{
+            pointerEvents: 'none',
+            position: 'absolute',
+            left: getTimelineX(
+              selectedMomentMs,
+              startTimeMs,
+              Math.max(1, endTimeMs - startTimeMs),
+              timelineWidth
+            ),
+            top: 0,
+            bottom: 0,
+            width: MOMENT_MARKER_WIDTH,
+            transform: 'translateX(-50%)',
+            boxSizing: 'border-box',
+            borderLeft: '2px solid rgba(255, 255, 255, 0.85)',
+            borderRight: '2px solid rgba(255, 255, 255, 0.85)',
+            background: 'rgba(255, 255, 255, 0.04)',
+            zIndex: 7,
+          }}
+        />
+      )}
       {contextMenuState && (
         <>
           <Box
@@ -384,10 +482,13 @@ function TimelineRow({ difficulty, height }: TimelineRowProps) {
       <TimelineObjectHeadHovercard
         difficulty={difficulty}
         hover={headHover}
-        opened={headHover !== null && !isPanningTimeline && contextMenuState === null}
+        opened={
+          headHover !== null &&
+          !isPanningTimeline &&
+          contextMenuState === null &&
+          viewMode !== 'hitsounding'
+        }
         anchorY={height / 2}
-        viewMode={viewMode}
-        hitsoundLayers={hitsoundLayers}
       />
     </Box>
   );

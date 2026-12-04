@@ -630,6 +630,7 @@ public static class BeatmapAnalysisService
             .ToList();
 
         var hitsoundGapPeriods = BuildHitsoundGapPeriods(beatmap);
+        var hitsoundSections = BuildHitsoundSections(beatmap, globalEndTimeMs);
 
         var timingSegments = beatmap
             .TimingLines.OfType<UninheritedLine>()
@@ -719,6 +720,7 @@ public static class BeatmapAnalysisService
             UnsnappedEdgeTimesMs = unsnappedEdgeTimes,
             TimelineSamples = timelineSamples,
             HitsoundGapPeriods = hitsoundGapPeriods,
+            HitsoundSections = hitsoundSections,
             Snappings = Beatmap
                 .SnapDivisors.Select(divisor => new ObjectsSnappingBucket
                 {
@@ -1066,6 +1068,50 @@ public static class BeatmapAnalysisService
             return null;
 
         return hitSound.ToString();
+    }
+
+    private static List<ObjectsHitsoundSection> BuildHitsoundSections(
+        Beatmap beatmap,
+        double globalEndTimeMs
+    )
+    {
+        var sections = new List<ObjectsHitsoundSection>();
+        foreach (var line in beatmap.TimingLines.OrderBy(line => line.Offset))
+        {
+            var sampleset = line.Sampleset.ToString();
+            var volume = (int)Math.Round(line.Volume);
+            var last = sections.LastOrDefault();
+            if (
+                last != null
+                && last.Sampleset == sampleset
+                && last.CustomIndex == line.CustomIndex
+                && last.Volume == volume
+                && last.Kiai == line.Kiai
+            )
+                continue;
+
+            // A line at the same time as the previous one replaces it, as only the last one applies.
+            if (last != null && Math.Abs(last.StartTimeMs - line.Offset) < 1)
+                sections.RemoveAt(sections.Count - 1);
+            else if (last != null)
+                last.EndTimeMs = line.Offset;
+
+            sections.Add(
+                new ObjectsHitsoundSection
+                {
+                    StartTimeMs = line.Offset,
+                    EndTimeMs = globalEndTimeMs,
+                    Sampleset = sampleset,
+                    CustomIndex = line.CustomIndex,
+                    Volume = volume,
+                    Kiai = line.Kiai,
+                }
+            );
+        }
+
+        if (sections.Count > 0)
+            sections[^1].EndTimeMs = Math.Max(sections[^1].StartTimeMs, globalEndTimeMs);
+        return sections;
     }
 
     private static List<ObjectsHitsoundGapPeriod> BuildHitsoundGapPeriods(Beatmap beatmap)

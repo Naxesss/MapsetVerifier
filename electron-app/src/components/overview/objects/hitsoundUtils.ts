@@ -1,42 +1,23 @@
-import type { ObjectsTimelineObject, ObjectsTimelineSample } from '../../../Types';
+import type {
+  ObjectsTimelineEdge,
+  ObjectsTimelineObject,
+  ObjectsTimelineSample,
+} from '../../../Types';
 
 export const HITSOUND_FLAG_NORMAL = 1;
 export const HITSOUND_FLAG_WHISTLE = 2;
 export const HITSOUND_FLAG_FINISH = 4;
 export const HITSOUND_FLAG_CLAP = 8;
 
-/** Sample bank colours (Normal / Soft / Drum). Normal uses mint green. */
-export const EDITOR_SAMPLE_BANK_COLORS = {
-  Normal: '#34d399',
-  Soft: '#fbbf24',
-  Drum: '#38bdf8',
-  Auto: '#34d399',
-} as const;
-
-/** Hitsound addition colours. Finish/Clap follow Soft/Drum; Whistle uses green. */
-export const HITSOUND_COLORS = {
-  none: '#71717a',
-  whistle: '#34d399',
-  finish: EDITOR_SAMPLE_BANK_COLORS.Soft,
-  clap: EDITOR_SAMPLE_BANK_COLORS.Drum,
-  body: '#52525b',
-  tick: '#71717a',
-} as const;
-
-export const SAMPLESET_TINTS: Record<string, string> = {
-  Normal: EDITOR_SAMPLE_BANK_COLORS.Normal,
-  Soft: EDITOR_SAMPLE_BANK_COLORS.Soft,
-  Drum: EDITOR_SAMPLE_BANK_COLORS.Drum,
-  Auto: EDITOR_SAMPLE_BANK_COLORS.Auto,
-};
+/** Same colours as the Snapshots hitsound grid, so a sampleset reads the same everywhere. */
+export {
+  SAMPLESET_COLORS,
+  getSamplesetColor,
+  getSamplesetLetter,
+} from '../../../utils/samplesets.ts';
 
 export const SAMPLESET_OVERLAY_ALPHA = 0.07;
 export const SAMPLESET_ACCENT_ALPHA = 0.45;
-export const SAMPLESET_BODY_ALPHA = 0.55;
-
-/** Distinct from Soft section tint (amber) and sample bank colours. */
-export const HITSOUND_GAP_OVERLAY_COLOR = '#d946ef';
-export const HITSOUND_GAP_OVERLAY_ALPHA = 0.14;
 
 export type HitsoundLayerVisibility = {
   body: boolean;
@@ -54,46 +35,37 @@ export const DEFAULT_HITSOUND_LAYERS: HitsoundLayerVisibility = {
 
 export type TimelineViewMode = 'structure' | 'hitsounding';
 
-export type HitsoundTypeDisplay = {
-  label: string;
-  color: string;
-  role: 'fill' | 'ring';
-};
-
-const HITSOUND_TYPE_ORDER = [
-  { flag: HITSOUND_FLAG_FINISH, label: 'Finish', color: HITSOUND_COLORS.finish },
-  { flag: HITSOUND_FLAG_CLAP, label: 'Clap', color: HITSOUND_COLORS.clap },
-  { flag: HITSOUND_FLAG_WHISTLE, label: 'Whistle', color: HITSOUND_COLORS.whistle },
-  { flag: HITSOUND_FLAG_NORMAL, label: 'None', color: HITSOUND_COLORS.none },
+/** Additions in the order the osu! editor lists them. Colour is never used for these: the letter
+ * names the addition and its colour is the sampleset it plays from. */
+export const HITSOUND_ADDITIONS = [
+  { flag: HITSOUND_FLAG_WHISTLE, letter: 'W', label: 'Whistle' },
+  { flag: HITSOUND_FLAG_FINISH, letter: 'F', label: 'Finish' },
+  { flag: HITSOUND_FLAG_CLAP, letter: 'C', label: 'Clap' },
 ] as const;
 
-export const HITSOUND_RING_BASE_OFFSET = 1.5;
-export const HITSOUND_RING_STEP = 2;
-
-export type HitsoundCircleLayout = {
-  fillRadius: number;
-  ringLineWidth: number;
-  ringBaseOffset: number;
-  ringStep: number;
-  outerRadius: number;
+export type HitsoundAddition = {
+  flag: number;
+  letter: string;
+  label: string;
+  sampleset: string;
 };
 
-function getOrderedActiveHitsoundTypes(flags: number) {
-  let active = HITSOUND_TYPE_ORDER.filter((type) => flags & type.flag);
-  if (active.length === 0) {
-    return [HITSOUND_TYPE_ORDER[HITSOUND_TYPE_ORDER.length - 1]];
+/** What plays at one object edge: the hitnormal and any additions, each with its own sampleset. */
+export type EdgeHitsound = {
+  hitnormalSampleset: string;
+  additions: HitsoundAddition[];
+};
+
+let canvasFontFamily: string | null = null;
+
+/** The app's own font, so canvas letters match the surrounding UI. */
+export function getCanvasFontFamily(): string {
+  if (canvasFontFamily == null) {
+    canvasFontFamily =
+      (typeof document !== 'undefined' && getComputedStyle(document.body).fontFamily) ||
+      'sans-serif';
   }
-
-  const hasNonNormalAddition = active.some((type) => type.flag !== HITSOUND_FLAG_NORMAL);
-  if (hasNonNormalAddition) {
-    active = active.filter((type) => type.flag !== HITSOUND_FLAG_NORMAL);
-  }
-
-  return active;
-}
-
-export function getSamplesetColor(sampleset: string): string {
-  return SAMPLESET_TINTS[sampleset] ?? SAMPLESET_TINTS.Normal;
+  return canvasFontFamily;
 }
 
 export function findObjectBodySample(
@@ -397,38 +369,62 @@ export function getPrimaryEdgeSample(
   return bestHitNormal ?? bestBase ?? bestAny;
 }
 
-export type PrimaryEdgeMarker = {
-  timeMs: number;
-  sampleset: string;
-};
+/**
+ * Resolves what plays at one edge: the hitnormal's sampleset (same pick as the hover card) and
+ * each addition with the sampleset it plays from. The edge's flags say which additions exist;
+ * the samples say their sampleset, falling back to the hitnormal's when none was emitted.
+ */
+function resolveEdgeHitsound(
+  edgeSamplesByRoundedTime: Map<number, IndexedSample[]>,
+  edgeTimeMs: number,
+  flags: number,
+  toleranceMs = 2
+): EdgeHitsound | null {
+  const primary = getPrimaryEdgeSampleFromIndex(edgeSamplesByRoundedTime, edgeTimeMs, toleranceMs);
+  if (!primary) {
+    return null;
+  }
 
-/** One strip bar per object edge, using the same hitnormal resolution as the crosshair panel. */
-export function getPrimaryEdgeMarkers(
-  timelineObjects: ObjectsTimelineObject[],
-  samples: ObjectsTimelineSample[]
-): PrimaryEdgeMarker[] {
-  const markers: PrimaryEdgeMarker[] = [];
-  const edgeSamplesByRoundedTime = indexEdgeSamples(samples);
-
-  for (const object of timelineObjects) {
-    for (const edge of object.edges) {
-      const primary = getPrimaryEdgeSampleFromIndex(edgeSamplesByRoundedTime, edge.timeMs);
-      if (!primary) {
+  const rounded = Math.round(edgeTimeMs);
+  const radius = Math.ceil(toleranceMs) + 1;
+  const additionSamplesets = new Map<number, string>();
+  for (let delta = -radius; delta <= radius; delta += 1) {
+    for (const entry of edgeSamplesByRoundedTime.get(rounded + delta) ?? []) {
+      if (Math.abs(entry.sample.timeMs - edgeTimeMs) > toleranceMs) {
         continue;
       }
 
-      markers.push({
-        timeMs: edge.timeMs,
-        sampleset: primary.sampleset,
-      });
+      const sampleFlags = parseHitSoundFlags(entry.sample.hitSound);
+      for (const addition of HITSOUND_ADDITIONS) {
+        if (sampleFlags & addition.flag && !additionSamplesets.has(addition.flag)) {
+          additionSamplesets.set(addition.flag, entry.sample.sampleset);
+        }
+      }
     }
   }
 
-  return markers;
+  const presentFlags = flags || [...additionSamplesets.keys()].reduce((all, flag) => all | flag, 0);
+  const additions = HITSOUND_ADDITIONS.filter((addition) => presentFlags & addition.flag).map(
+    (addition) => ({
+      ...addition,
+      sampleset: additionSamplesets.get(addition.flag) ?? primary.sampleset,
+    })
+  );
+
+  return { hitnormalSampleset: primary.sampleset, additions };
+}
+
+/** Same as the timeline draws it, for the hover card. */
+export function getEdgeHitsound(
+  samples: ObjectsTimelineSample[],
+  edgeTimeMs: number,
+  flags: number
+): EdgeHitsound | null {
+  return resolveEdgeHitsound(indexEdgeSamples(samples), edgeTimeMs, flags);
 }
 
 export type HitsoundDrawCache = {
-  primaryEdgeMarkers: PrimaryEdgeMarker[];
+  edgeHitsounds: Map<ObjectsTimelineEdge, EdgeHitsound>;
   bodySampleByObject: Map<ObjectsTimelineObject, ObjectsTimelineSample | null>;
 };
 
@@ -449,7 +445,19 @@ export function buildHitsoundDrawCache(
     .sort((left, right) => left.sample.timeMs - right.sample.timeMs || left.index - right.index);
 
   const bodySampleByObject = new Map<ObjectsTimelineObject, ObjectsTimelineSample | null>();
+  const edgeHitsounds = new Map<ObjectsTimelineEdge, EdgeHitsound>();
+  const edgeSamplesByRoundedTime = indexEdgeSamples(samples);
+
   for (const object of timelineObjects) {
+    for (const edge of object.edges) {
+      const flags =
+        edge.hitSoundFlags ?? (object.objectType === 'Circle' ? object.hitSoundFlags : 0) ?? 0;
+      const resolved = resolveEdgeHitsound(edgeSamplesByRoundedTime, edge.timeMs, flags);
+      if (resolved) {
+        edgeHitsounds.set(edge, resolved);
+      }
+    }
+
     if (object.objectType === 'Circle') {
       continue;
     }
@@ -460,46 +468,7 @@ export function buildHitsoundDrawCache(
     );
   }
 
-  return {
-    primaryEdgeMarkers: getPrimaryEdgeMarkers(timelineObjects, samples),
-    bodySampleByObject,
-  };
-}
-
-export function getDominantHitsoundColor(flags: number): string {
-  return getOrderedActiveHitsoundTypes(flags)[0].color;
-}
-
-export function getSecondaryHitsoundColors(flags: number): string[] {
-  return getOrderedActiveHitsoundTypes(flags)
-    .slice(1)
-    .map((type) => type.color);
-}
-
-export function getHitsoundCircleLayout(baseRadius: number, flags: number): HitsoundCircleLayout {
-  const ringCount = getSecondaryHitsoundColors(flags).length;
-  const multiRing = ringCount >= 2;
-
-  const fillRadius = baseRadius - (multiRing ? 1.5 : ringCount === 1 ? 0.5 : 0);
-  const ringLineWidth = multiRing ? 2.5 : 2;
-  const ringBaseOffset = multiRing ? 1.25 : HITSOUND_RING_BASE_OFFSET;
-  const ringStep = multiRing ? 2.5 : HITSOUND_RING_STEP;
-  const outerRadius =
-    ringCount === 0
-      ? baseRadius + 2
-      : fillRadius + ringBaseOffset + (ringCount - 1) * ringStep + ringLineWidth;
-
-  return {
-    fillRadius,
-    ringLineWidth,
-    ringBaseOffset,
-    ringStep,
-    outerRadius,
-  };
-}
-
-export function getHitsoundCircleOuterRadius(baseRadius: number, flags: number): number {
-  return getHitsoundCircleLayout(baseRadius, flags).outerRadius;
+  return { edgeHitsounds, bodySampleByObject };
 }
 
 export function parseHitSoundFlags(hitSound: string | null | undefined): number {
@@ -524,19 +493,6 @@ export function parseHitSoundFlags(hitSound: string | null | undefined): number 
   }
 
   return flags;
-}
-
-export function getHitsoundTypesFromFlags(flags: number): HitsoundTypeDisplay[] {
-  return getOrderedActiveHitsoundTypes(flags).map((type, index) => ({
-    label: type.label,
-    color: type.color,
-    role: index === 0 ? 'fill' : 'ring',
-  }));
-}
-
-export function getHitsoundTypesFromSample(hitSound: string | null): HitsoundTypeDisplay[] {
-  const flags = parseHitSoundFlags(hitSound ?? '');
-  return getHitsoundTypesFromFlags(flags || HITSOUND_FLAG_NORMAL);
 }
 
 export function formatSampleBankLine(sampleset: string, customIndex: number): string {

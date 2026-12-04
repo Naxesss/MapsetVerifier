@@ -1,9 +1,5 @@
 import { Box, Stack, Text, Tooltip } from '@mantine/core';
-import { useMemo } from 'react';
-import { buildCrosshairRowLookupCache, resolveCrosshairRow } from '../crosshairUtils.ts';
-import { type HitsoundLayerVisibility, type TimelineViewMode } from '../hitsoundUtils.ts';
 import { formatEditorTimestamp, getSnapLabelColor, lookupEdgeSnapLabel } from '../timelineUtils.ts';
-import { HitsoundContextDetail } from './HitsoundContextDetail.tsx';
 import type { ObjectsOverviewDifficulty } from '../../../../Types';
 import type { TimelineObjectHeadHit } from '../timelineDrawing.ts';
 
@@ -12,8 +8,6 @@ type TimelineObjectHeadHovercardProps = {
   hover: TimelineObjectHeadHit | null;
   opened: boolean;
   anchorY: number;
-  viewMode: TimelineViewMode;
-  hitsoundLayers: HitsoundLayerVisibility;
 };
 
 export default function TimelineObjectHeadHovercard({
@@ -21,30 +15,7 @@ export default function TimelineObjectHeadHovercard({
   hover,
   opened,
   anchorY,
-  viewMode,
-  hitsoundLayers,
 }: TimelineObjectHeadHovercardProps) {
-  const crosshairCache = useMemo(() => {
-    if (viewMode !== 'hitsounding') {
-      return null;
-    }
-
-    return buildCrosshairRowLookupCache(difficulty, hitsoundLayers);
-  }, [difficulty, hitsoundLayers, viewMode]);
-
-  const hitsoundResolved = useMemo(() => {
-    if (!hover || !crosshairCache) {
-      return null;
-    }
-
-    return resolveCrosshairRow(
-      difficulty,
-      hover.timeMs,
-      crosshairCache.enrichedSamples,
-      crosshairCache
-    );
-  }, [crosshairCache, difficulty, hover]);
-
   if (!hover) {
     return null;
   }
@@ -52,7 +23,6 @@ export default function TimelineObjectHeadHovercard({
   const showSnapLabel = hover.showSnapLabel;
   const snapLabel = showSnapLabel ? lookupEdgeSnapLabel(difficulty, hover.timeMs) : null;
   const snapColor = snapLabel ? getSnapLabelColor(snapLabel) : undefined;
-  const showHitsoundDetail = viewMode === 'hitsounding' && hitsoundResolved?.hasMatch;
 
   return (
     <Tooltip
@@ -81,15 +51,6 @@ export default function TimelineObjectHeadHovercard({
                 {snapLabel}
               </Text>
             </Text>
-          ) : null}
-          {showHitsoundDetail && hitsoundResolved ? (
-            <Box pt="xs" style={{ borderTop: '1px solid var(--mantine-color-dark-4)' }}>
-              <HitsoundContextDetail
-                resolved={hitsoundResolved}
-                timestampMs={hover.timeMs}
-                compact
-              />
-            </Box>
           ) : null}
         </Stack>
       }

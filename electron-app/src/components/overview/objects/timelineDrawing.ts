@@ -1,20 +1,8 @@
 import { REVERSE_ARROW_ICON_SIZE, SLIDER_TICK_DOT_RADIUS } from './constants.ts';
-import {
-  buildHitsoundDrawCache,
-  getDominantHitsoundColor,
-  getHitsoundCircleLayout,
-  getHitsoundCircleOuterRadius,
-  getSamplesetColor,
-  getSecondaryHitsoundColors,
-  SAMPLESET_BODY_ALPHA,
-  type HitsoundLayerVisibility,
-  type TimelineViewMode,
-} from './hitsoundUtils.ts';
-import {
-  drawHitsoundGapOverlay,
-  drawSamplesetRegions,
-  drawSoundStrip,
-} from './timelineHitsoundDrawing.ts';
+import { getDifficultyHitsounds, type HitsoundRowComparison } from './hitsoundComparison.ts';
+import { drawHitsoundSnapGrid, getHitsoundSnapSections } from './hitsoundSnap.ts';
+import { type HitsoundLayerVisibility, type TimelineViewMode } from './hitsoundUtils.ts';
+import { drawHitsoundLanes, HITSOUND_FOCUS_ROW_COLOR } from './timelineHitsoundLanes.ts';
 import {
   drawThemedCircle,
   drawThemedHoldNote,
@@ -38,6 +26,7 @@ import {
   type TimelineTimingTick,
 } from './timelineUtils.ts';
 import { withAlpha } from '../../../utils/color.ts';
+import type { HitsoundRowKind } from './context/HitsoundCompareContext.tsx';
 import type { TimelineThemeVariant, TimelineVisualTheme } from './timelineTheme/types.ts';
 import type {
   ObjectsBreakPeriod,
@@ -70,6 +59,12 @@ export type DrawTimelineRowOptions = {
   viewMode?: TimelineViewMode;
   hitsoundLayers?: HitsoundLayerVisibility;
   rowDrawCache?: TimelineRowDrawCache;
+  /** How this row shows in the hitsound view and what it is compared with. */
+  hitsoundRow?: {
+    kind: HitsoundRowKind;
+    comparison: HitsoundRowComparison | null;
+    referenceName: string | null;
+  };
 };
 
 export function drawTimelineRow(
@@ -87,6 +82,7 @@ export function drawTimelineRow(
     viewMode = 'structure',
     hitsoundLayers,
     rowDrawCache,
+    hitsoundRow,
   }: DrawTimelineRowOptions
 ) {
   const durationMs = Math.max(1, endTimeMs - startTimeMs);
@@ -100,14 +96,8 @@ export function drawTimelineRow(
     sampleset: true,
     gaps: true,
   };
-  const neutralBodyColor = theme.colors.dark[4];
   const roundedEdgeTimes =
     rowDrawCache?.roundedEdgeTimes ?? buildRoundedEdgeTimes(difficulty.timelineObjects);
-  const resolvedHitsoundCache = isHitsoundView
-    ? (rowDrawCache?.hitsound ??
-      buildHitsoundDrawCache(difficulty.timelineObjects, difficulty.timelineSamples ?? []))
-    : undefined;
-
   ctx.clearRect(0, 0, viewportWidth, height);
   ctx.save();
   ctx.beginPath();
@@ -115,33 +105,14 @@ export function drawTimelineRow(
   ctx.clip();
   ctx.translate(-viewportStartX, 0);
 
-  ctx.fillStyle = theme.colors.dark[7];
+  // The hitsound window sits on the darker page colour, with the row in focus a little lighter.
+  const background = isHitsoundView
+    ? hitsoundRow?.kind === 'lanes'
+      ? HITSOUND_FOCUS_ROW_COLOR
+      : theme.colors.dark[8]
+    : theme.colors.dark[7];
+  ctx.fillStyle = background;
   ctx.fillRect(viewportStartX, 0, viewportWidth, height);
-
-  if (isHitsoundView && layers.gaps) {
-    drawHitsoundGapOverlay(ctx, {
-      gapPeriods: difficulty.hitsoundGapPeriods ?? [],
-      startTimeMs,
-      durationMs,
-      width: timelineWidth,
-      visibleStartX: viewportStartX,
-      visibleEndX: viewportEndX,
-      height,
-    });
-  }
-
-  if (isHitsoundView && layers.sampleset) {
-    drawSamplesetRegions(ctx, {
-      timingSegments: difficulty.timingSegments,
-      startTimeMs,
-      endTimeMs,
-      durationMs,
-      width: timelineWidth,
-      visibleStartX: viewportStartX,
-      visibleEndX: viewportEndX,
-      height,
-    });
-  }
 
   drawBreakPeriods(ctx, {
     breakPeriods: difficulty.breakPeriods,
@@ -154,18 +125,55 @@ export function drawTimelineRow(
     theme,
   });
 
-  drawTimingGrid(ctx, {
-    timingSegments: difficulty.timingSegments,
-    roundedEdgeTimes,
-    timingTicks: rowDrawCache?.timingTicks,
-    startTimeMs,
-    endTimeMs,
-    durationMs,
-    width: timelineWidth,
-    visibleStartX: viewportStartX,
-    visibleEndX: viewportEndX,
-    height,
-  });
+  if (isHitsoundView) {
+    // Each section shows its own snapping, as the timing ribbon above the rows says.
+    drawHitsoundSnapGrid(ctx, {
+      sections: getHitsoundSnapSections(difficulty),
+      startTimeMs,
+      durationMs,
+      width: timelineWidth,
+      visibleStartX: viewportStartX,
+      visibleEndX: viewportEndX,
+      height,
+    });
+  } else
+    drawTimingGrid(ctx, {
+      timingSegments: difficulty.timingSegments,
+      roundedEdgeTimes,
+      timingTicks: rowDrawCache?.timingTicks,
+      startTimeMs,
+      endTimeMs,
+      durationMs,
+      width: timelineWidth,
+      visibleStartX: viewportStartX,
+      visibleEndX: viewportEndX,
+      height,
+    });
+
+  if (isHitsoundView) {
+    const sortedObjects = rowDrawCache?.sortedObjects ?? difficulty.timelineObjects;
+    drawHitsoundLanes(ctx, {
+      kind: hitsoundRow?.kind ?? 'lanes',
+      hitsounds: getDifficultyHitsounds(difficulty),
+      sortedObjects,
+      maxObjectDurationMs:
+        rowDrawCache?.maxObjectDurationMs ??
+        Math.max(0, ...sortedObjects.map((object) => object.endTimeMs - object.startTimeMs)),
+      sortedTickSamples: rowDrawCache?.sortedSliderTickSamples ?? [],
+      gapPeriods: difficulty.hitsoundGapPeriods ?? [],
+      comparison: hitsoundRow?.comparison ?? null,
+      referenceName: hitsoundRow?.referenceName ?? null,
+      layers,
+      startTimeMs,
+      durationMs,
+      width: timelineWidth,
+      visibleStartX: viewportStartX,
+      visibleEndX: viewportEndX,
+      background,
+    });
+    ctx.restore();
+    return;
+  }
 
   ctx.strokeStyle = withAlpha(theme.colors.dark[2], 0.35);
   ctx.lineWidth = 1;
@@ -230,13 +238,10 @@ export function drawTimelineRow(
       timelineWidth,
       centerY,
       viewportStartX,
-      viewportEndX,
-      isHitsoundView,
-      neutralBodyColor,
-      resolvedHitsoundCache?.bodySampleByObject.get(timelineObject) ?? null
+      viewportEndX
     );
 
-    if (!isHitsoundView && timelineObject.objectType === 'Slider') {
+    if (timelineObject.objectType === 'Slider') {
       drawSliderTickDots(ctx, {
         samples: sliderTickSamples,
         startTimeMs,
@@ -261,26 +266,9 @@ export function drawTimelineRow(
         centerY,
         viewportStartX,
         viewportEndX,
-        isHitsoundView,
-        neutralBodyColor,
         drawnMarkers
       );
     }
-  }
-
-  if (isHitsoundView && resolvedHitsoundCache) {
-    drawSoundStrip(ctx, {
-      difficulty,
-      layers,
-      startTimeMs,
-      durationMs,
-      width: timelineWidth,
-      visibleStartX: viewportStartX,
-      visibleEndX: viewportEndX,
-      height,
-      primaryEdgeMarkers: resolvedHitsoundCache.primaryEdgeMarkers,
-      soundStrip: rowDrawCache?.soundStrip,
-    });
   }
 
   ctx.restore();
@@ -786,43 +774,6 @@ function drawTimingGrid(
   }
 }
 
-function drawHitsoundCircle(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  centerY: number,
-  radius: number,
-  hitSoundFlags: number
-) {
-  const fillColor = getDominantHitsoundColor(hitSoundFlags);
-  const secondaryColors = getSecondaryHitsoundColors(hitSoundFlags);
-  const layout = getHitsoundCircleLayout(radius, hitSoundFlags);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.fillStyle = withAlpha(fillColor, 0.85);
-  ctx.strokeStyle = withAlpha('#ffffff', 0.35);
-  ctx.lineWidth = 1;
-  ctx.arc(x, centerY, layout.fillRadius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  secondaryColors.forEach((secondaryColor, index) => {
-    ctx.beginPath();
-    ctx.strokeStyle = withAlpha(secondaryColor, 0.95);
-    ctx.lineWidth = layout.ringLineWidth;
-    ctx.arc(
-      x,
-      centerY,
-      layout.fillRadius + layout.ringBaseOffset + index * layout.ringStep,
-      0,
-      Math.PI * 2
-    );
-    ctx.stroke();
-  });
-
-  ctx.restore();
-}
-
 function drawTimelineObject(
   ctx: CanvasRenderingContext2D,
   timelineObject: ObjectsTimelineObject,
@@ -832,25 +783,15 @@ function drawTimelineObject(
   width: number,
   centerY: number,
   visibleStartX: number,
-  visibleEndX: number,
-  isHitsoundView: boolean,
-  neutralBodyColor: string,
-  bodySample: ObjectsTimelineSample | null
+  visibleEndX: number
 ) {
-  const color = isHitsoundView ? neutralBodyColor : visualTheme.resolveObjectColor(timelineObject);
+  const color = visualTheme.resolveObjectColor(timelineObject);
   const circleRadius = visualTheme.circleRadius(timelineObject);
 
   if (timelineObject.objectType === 'Circle') {
     const x = getTimelineX(timelineObject.startTimeMs, startTimeMs, durationMs, width);
-    const outerRadius = isHitsoundView
-      ? getHitsoundCircleOuterRadius(circleRadius, timelineObject.hitSoundFlags ?? 0)
-      : circleRadius + 2;
+    const outerRadius = circleRadius + 2;
     if (x < visibleStartX - outerRadius || x > visibleEndX + outerRadius) {
-      return;
-    }
-
-    if (isHitsoundView) {
-      drawHitsoundCircle(ctx, x, centerY, circleRadius, timelineObject.hitSoundFlags ?? 0);
       return;
     }
 
@@ -867,10 +808,7 @@ function drawTimelineObject(
     width,
     centerY,
     visibleStartX,
-    visibleEndX,
-    isHitsoundView,
-    neutralBodyColor,
-    bodySample
+    visibleEndX
   );
 }
 
@@ -884,8 +822,6 @@ function drawTimelineObjectMarkers(
   centerY: number,
   visibleStartX: number,
   visibleEndX: number,
-  isHitsoundView: boolean,
-  neutralBodyColor: string,
   drawnMarkers: Set<string>
 ) {
   const { edges } = timelineObject;
@@ -907,17 +843,7 @@ function drawTimelineObjectMarkers(
     if (drawnMarkers.has(markerKey)) continue;
 
     drawnMarkers.add(markerKey);
-    drawObjectMarker(
-      ctx,
-      timelineObject,
-      visualTheme,
-      edge.partName,
-      x,
-      centerY,
-      isHitsoundView,
-      edge.hitSoundFlags ?? 0,
-      neutralBodyColor
-    );
+    drawObjectMarker(ctx, timelineObject, visualTheme, edge.partName, x, centerY);
   }
 }
 
@@ -1008,10 +934,7 @@ function drawObjectBody(
   width: number,
   centerY: number,
   visibleStartX: number,
-  visibleEndX: number,
-  isHitsoundView: boolean,
-  neutralBodyColor: string,
-  bodySample: ObjectsTimelineSample | null
+  visibleEndX: number
 ) {
   if (timelineObject.endTimeMs <= timelineObject.startTimeMs) return;
 
@@ -1026,16 +949,7 @@ function drawObjectBody(
   );
   if (!bodyBounds) return;
 
-  const color = isHitsoundView
-    ? timelineObject.objectType === 'Slider'
-      ? withAlpha(
-          getDominantHitsoundColor(timelineObject.sliderBodyHitSoundFlags ?? 0),
-          SAMPLESET_BODY_ALPHA
-        )
-      : bodySample
-        ? withAlpha(getSamplesetColor(bodySample.sampleset), SAMPLESET_BODY_ALPHA)
-        : neutralBodyColor
-    : visualTheme.resolveObjectColor(timelineObject);
+  const color = visualTheme.resolveObjectColor(timelineObject);
 
   if (timelineObject.objectType === 'Spinner') {
     drawThemedLineBody(
@@ -1077,22 +991,14 @@ function drawObjectMarker(
   visualTheme: TimelineVisualTheme,
   partName: string,
   x: number,
-  centerY: number,
-  isHitsoundView: boolean,
-  edgeHitSoundFlags: number,
-  neutralBodyColor: string
+  centerY: number
 ) {
   const lowerPart = partName.toLowerCase();
-  const color = isHitsoundView ? neutralBodyColor : visualTheme.resolveObjectColor(timelineObject);
+  const color = visualTheme.resolveObjectColor(timelineObject);
   const isSlider = timelineObject.objectType === 'Slider';
   const circleRadius = visualTheme.circleRadius(timelineObject);
 
   if (timelineObject.objectType === 'Spinner') {
-    if (isHitsoundView) {
-      drawHitsoundCircle(ctx, x, centerY, visualTheme.spinnerMarkerRadius, edgeHitSoundFlags);
-      return;
-    }
-
     drawThemedSpinnerMarker(
       ctx,
       x,
@@ -1105,12 +1011,6 @@ function drawObjectMarker(
   }
 
   if (lowerPart.includes('reverse') || lowerPart.includes('repeat')) {
-    if (isHitsoundView) {
-      drawHitsoundCircle(ctx, x, centerY, circleRadius, edgeHitSoundFlags);
-      drawThemedReverseArrow(ctx, x, centerY, REVERSE_ARROW_ICON_SIZE, visualTheme.reverseArrow);
-      return;
-    }
-
     drawThemedCircle(ctx, x, centerY, circleRadius, color, visualTheme.circle);
     drawThemedReverseArrow(ctx, x, centerY, REVERSE_ARROW_ICON_SIZE, visualTheme.reverseArrow);
     return;
@@ -1118,22 +1018,12 @@ function drawObjectMarker(
 
   if (lowerPart.includes('tail') || lowerPart.includes('end')) {
     if (isSlider) {
-      if (isHitsoundView) {
-        drawHitsoundCircle(ctx, x, centerY, circleRadius, edgeHitSoundFlags);
-        return;
-      }
-
       drawThemedSliderEndpoint(ctx, x, centerY, circleRadius, color, visualTheme.circle);
       return;
     }
 
     drawThemedObjectMarkerEdge(ctx, color, visualTheme.objectMarker);
     drawThemedTailSquare(ctx, x, centerY, visualTheme.objectMarker);
-    return;
-  }
-
-  if (isHitsoundView) {
-    drawHitsoundCircle(ctx, x, centerY, circleRadius, edgeHitSoundFlags);
     return;
   }
 

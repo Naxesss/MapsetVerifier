@@ -1,66 +1,68 @@
 import { Box, Group, Stack, Text } from '@mantine/core';
 import { withAlpha } from '../../../../utils/color.ts';
+import { SAMPLESET_COLORS, getSamplesetLetter } from '../hitsoundUtils.ts';
 import {
-  EDITOR_SAMPLE_BANK_COLORS,
-  HITSOUND_COLORS,
-  HITSOUND_GAP_OVERLAY_ALPHA,
-  HITSOUND_GAP_OVERLAY_COLOR,
-  SAMPLESET_ACCENT_ALPHA,
-  SAMPLESET_BODY_ALPHA,
-  SAMPLESET_OVERLAY_ALPHA,
-} from '../hitsoundUtils.ts';
-import {
-  BODY_MARKER_HEIGHT,
-  BODY_MARKER_WIDTH,
-  EDGE_MARKER_WIDTH,
-  SOUND_STRIP_EDGE_LANE_HEIGHT,
-  SOUND_STRIP_LANE_GAP,
-  SOUND_STRIP_PASSIVE_LANE_HEIGHT,
-  TICK_MARKER_RADIUS,
-} from '../timelineHitsoundDrawing.ts';
+  BODY_ALPHA,
+  CHIP_TEXT_COLOR,
+  DIFFERENCE_COLOR,
+  NO_ADDITIONS_COLOR,
+  SAME_AREA_BORDER,
+  SAME_AREA_FILL,
+} from '../timelineHitsoundLanes.ts';
 import type { ReactNode } from 'react';
 
-function EdgeMarkerPreview({ color }: { color: string }) {
-  return (
-    <Box
-      style={{
-        width: EDGE_MARKER_WIDTH,
-        height: SOUND_STRIP_EDGE_LANE_HEIGHT - 4,
-        background: color,
-        border: '1px solid rgba(255, 255, 255, 0.45)',
-        boxSizing: 'border-box',
-      }}
-    />
-  );
-}
+const { Normal: NORMAL, Soft: SOFT } = SAMPLESET_COLORS;
 
-function BodyMarkerPreview({ color }: { color: string }) {
-  return (
-    <Box
-      style={{
-        width: BODY_MARKER_WIDTH,
-        height: BODY_MARKER_HEIGHT,
-        background: color,
-        boxSizing: 'border-box',
-        border: '1px solid rgba(255, 255, 255, 0.3)',
-        flexShrink: 0,
-      }}
-    />
-  );
-}
-
-function TickMarkerPreview({ color, scale = 1 }: { color: string; scale?: number }) {
-  const radius = TICK_MARKER_RADIUS * scale;
-  const size = radius * 2;
-
+/** A small copy of one hit as the lanes draw it: the colour and letter are its sampleset. */
+export function ChipPreview({ sampleset, size = 14 }: { sampleset: string; size?: number }) {
+  const color = SAMPLESET_COLORS[sampleset as keyof typeof SAMPLESET_COLORS] ?? NORMAL;
   return (
     <Box
       style={{
         width: size,
-        height: size,
-        borderRadius: '50%',
+        height: size - 2,
+        borderRadius: 3,
         background: color,
-        border: `${Math.max(1, scale)}px solid rgba(255, 255, 255, 0.25)`,
+        color: CHIP_TEXT_COLOR,
+        fontSize: 9,
+        fontWeight: 800,
+        lineHeight: `${size - 2}px`,
+        textAlign: 'center',
+        flexShrink: 0,
+      }}
+    >
+      {getSamplesetLetter(sampleset)}
+    </Box>
+  );
+}
+
+function BarPreview({ color, height = 4 }: { color: string; height?: number }) {
+  return <Box style={{ width: 24, height, borderRadius: 2, background: color, flexShrink: 0 }} />;
+}
+
+function DotPreview({ color }: { color: string }) {
+  return (
+    <Box style={{ width: 5, height: 5, borderRadius: '50%', background: color, flexShrink: 0 }} />
+  );
+}
+
+function AreaPreview({
+  fill,
+  border,
+  dashed = false,
+}: {
+  fill: string;
+  border: string;
+  dashed?: boolean;
+}) {
+  return (
+    <Box
+      style={{
+        width: 28,
+        height: 12,
+        borderRadius: 3,
+        background: fill,
+        border: `1px ${dashed ? 'dashed' : 'solid'} ${border}`,
         boxSizing: 'border-box',
         flexShrink: 0,
       }}
@@ -68,91 +70,35 @@ function TickMarkerPreview({ color, scale = 1 }: { color: string; scale?: number
   );
 }
 
-function HitsoundAdditionPreview({ color, label }: { color: string; label: string }) {
+function GridLinePreview({ color, alpha }: { color: string; alpha: number }) {
   return (
-    <Group gap="xs" wrap="nowrap">
-      <Box
-        style={{
-          width: 12,
-          height: 12,
-          borderRadius: '50%',
-          background: color,
-          border: '1px solid rgba(255, 255, 255, 0.35)',
-          flexShrink: 0,
-        }}
-      />
+    <Box style={{ width: 2, height: 14, background: withAlpha(color, alpha), flexShrink: 0 }} />
+  );
+}
+
+function Item({ preview, children }: { preview: ReactNode; children: ReactNode }) {
+  return (
+    <Group gap={6} wrap="nowrap" align="center">
+      {preview}
       <Text size="xs" c="dimmed">
-        {label}
+        {children}
       </Text>
     </Group>
   );
 }
 
-function SectionTintPreview({ color, label }: { color: string; label: string }) {
-  return (
-    <Group gap="xs" wrap="nowrap">
-      <Box
-        style={{
-          width: 28,
-          height: 8,
-          borderRadius: 2,
-          background: withAlpha(color, SAMPLESET_OVERLAY_ALPHA),
-          borderTop: `2px solid ${withAlpha(color, SAMPLESET_ACCENT_ALPHA)}`,
-        }}
-      />
-      <Text size="xs" c="dimmed">
-        {label}
-      </Text>
-    </Group>
-  );
-}
-
-function BodyTintPreview({ color }: { color: string }) {
-  return (
-    <Box
-      style={{
-        width: 28,
-        height: 6,
-        borderRadius: 2,
-        background: color,
-      }}
-    />
-  );
-}
-
-function GapOverlayPreview({ color }: { color: string }) {
-  return (
-    <Box
-      style={{
-        width: 28,
-        height: 10,
-        borderRadius: 2,
-        background: color,
-      }}
-    />
-  );
-}
-
-function LanePreview({
-  label,
-  height,
-  children,
-}: {
-  label: string;
-  height: number;
-  children: ReactNode;
-}) {
+function LegendRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Group gap="sm" wrap="nowrap" align="center">
-      <Text size="xs" c="dimmed" w={92} style={{ flexShrink: 0 }}>
+      <Text size="xs" c="dimmed" w={84} style={{ flexShrink: 0 }}>
         {label}
       </Text>
       <Box
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 8,
-          minHeight: height,
+          gap: 12,
+          minHeight: 26,
           paddingInline: 8,
           borderRadius: 4,
           border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -165,91 +111,75 @@ function LanePreview({
   );
 }
 
+/**
+ * The whole key rests on one rule: colour and letter are always the sampleset (Normal, Soft,
+ * Drum), and the lane a hit sits in says what it is (hitnormal, whistle, finish, clap).
+ */
 export default function HitsoundLegendContent() {
-  const sampleBanks = [
-    { label: 'Normal', color: EDITOR_SAMPLE_BANK_COLORS.Normal },
-    { label: 'Soft', color: EDITOR_SAMPLE_BANK_COLORS.Soft },
-    { label: 'Drum', color: EDITOR_SAMPLE_BANK_COLORS.Drum },
-  ] as const;
-
-  const gapOverlayColor = withAlpha(HITSOUND_GAP_OVERLAY_COLOR, HITSOUND_GAP_OVERLAY_ALPHA);
-
   return (
-    <Group gap="lg" align="flex-start" wrap="wrap">
+    <Group gap="lg" align="flex-start" wrap="wrap" style={{ rowGap: 'var(--mantine-spacing-xs)' }}>
       <Stack gap="xs">
-        <LanePreview label="Additions" height={SOUND_STRIP_EDGE_LANE_HEIGHT}>
-          <HitsoundAdditionPreview color={HITSOUND_COLORS.none} label="None" />
-          <HitsoundAdditionPreview color={HITSOUND_COLORS.whistle} label="Whistle" />
-          <HitsoundAdditionPreview color={HITSOUND_COLORS.finish} label="Finish" />
-          <HitsoundAdditionPreview color={HITSOUND_COLORS.clap} label="Clap" />
-        </LanePreview>
-
-        <LanePreview label="Strip bank" height={SOUND_STRIP_EDGE_LANE_HEIGHT}>
-          {sampleBanks.map((item) => (
-            <Group key={item.label} gap="xs" wrap="nowrap">
-              <EdgeMarkerPreview color={item.color} />
-              <Text size="xs" c="dimmed">
-                {item.label}
+        <LegendRow label="Sampleset">
+          <Item preview={<ChipPreview sampleset="Normal" />}>Normal</Item>
+          <Item preview={<ChipPreview sampleset="Soft" />}>Soft</Item>
+          <Item preview={<ChipPreview sampleset="Drum" />}>Drum</Item>
+        </LegendRow>
+        <LegendRow label="Lanes">
+          <Item
+            preview={
+              <Text size="xs" fw={700}>
+                H
               </Text>
-            </Group>
-          ))}
-        </LanePreview>
-
-        <Group gap="sm" wrap="nowrap" align="flex-start">
-          <Text size="xs" c="dimmed" w={92} style={{ flexShrink: 0, paddingTop: 2 }}>
-            Section tint
-          </Text>
-          <Stack gap="xs">
-            <Group gap="md" wrap="wrap">
-              <SectionTintPreview color={EDITOR_SAMPLE_BANK_COLORS.Normal} label="Normal section" />
-              <SectionTintPreview color={EDITOR_SAMPLE_BANK_COLORS.Soft} label="Soft section" />
-              <SectionTintPreview color={EDITOR_SAMPLE_BANK_COLORS.Drum} label="Drum section" />
-            </Group>
-          </Stack>
-        </Group>
+            }
+          >
+            Hitnormal
+          </Item>
+          <Item
+            preview={
+              <Text size="xs" fw={700}>
+                W F C
+              </Text>
+            }
+          >
+            Whistle, finish, clap
+          </Item>
+          <Item preview={<BarPreview color={withAlpha(SOFT, BODY_ALPHA)} />}>Slider body</Item>
+          <Item preview={<DotPreview color={SOFT} />}>Slider tick</Item>
+        </LegendRow>
       </Stack>
 
       <Stack gap="xs">
-        <LanePreview label="Object body" height={SOUND_STRIP_EDGE_LANE_HEIGHT}>
-          {sampleBanks.map((item) => (
-            <Group key={item.label} gap="xs" wrap="nowrap">
-              <BodyTintPreview color={withAlpha(item.color, SAMPLESET_BODY_ALPHA)} />
-              <Text size="xs" c="dimmed">
-                {item.label} sliderslide
-              </Text>
-            </Group>
-          ))}
-        </LanePreview>
-        <LanePreview
-          label="Slider sounds"
-          height={SOUND_STRIP_PASSIVE_LANE_HEIGHT + SOUND_STRIP_LANE_GAP}
-        >
-          <Group gap="sm" wrap="nowrap" align="center">
-            <BodyMarkerPreview color={EDITOR_SAMPLE_BANK_COLORS.Soft} />
-            <Text size="xs" c="dimmed">
-              Sliderslide
-            </Text>
-          </Group>
-          <Group gap="sm" wrap="nowrap" align="center">
-            <BodyMarkerPreview color={EDITOR_SAMPLE_BANK_COLORS.Drum} />
-            <Text size="xs" c="dimmed">
-              Sliderwhistle
-            </Text>
-          </Group>
-          <Group gap="sm" wrap="nowrap" align="center">
-            <TickMarkerPreview color={EDITOR_SAMPLE_BANK_COLORS.Drum} />
-            <Text size="xs" c="dimmed">
-              Slidertick
-            </Text>
-          </Group>
-        </LanePreview>
-
-        <LanePreview label="Gap overlay" height={SOUND_STRIP_EDGE_LANE_HEIGHT}>
-          <GapOverlayPreview color={gapOverlayColor} />
-          <Text size="xs" c="dimmed">
-            Sparse hitsound feedback
-          </Text>
-        </LanePreview>
+        <LegendRow label="Compared">
+          <Item
+            preview={
+              <AreaPreview
+                fill={withAlpha(DIFFERENCE_COLOR, 0.16)}
+                border={withAlpha(DIFFERENCE_COLOR, 0.6)}
+              />
+            }
+          >
+            Sounds different
+          </Item>
+          <Item preview={<AreaPreview fill={SAME_AREA_FILL} border={SAME_AREA_BORDER} />}>
+            Sounds the same
+          </Item>
+        </LegendRow>
+        <LegendRow label="Background">
+          <Item preview={<GridLinePreview color="#ffffff" alpha={0.5} />}>Bar</Item>
+          <Item preview={<GridLinePreview color="#ffffff" alpha={0.25} />}>Beat</Item>
+          <Item preview={<GridLinePreview color="#4dabf7" alpha={0.6} />}>Snap of the section</Item>
+          <Item
+            preview={
+              <AreaPreview
+                fill={withAlpha(NO_ADDITIONS_COLOR, 0.1)}
+                border={withAlpha(NO_ADDITIONS_COLOR, 0.5)}
+                dashed
+              />
+            }
+          >
+            No additions for a long time
+          </Item>
+        </LegendRow>
       </Stack>
     </Group>
   );

@@ -362,14 +362,7 @@ export type ApiSnapshotWindow = {
 };
 
 export type SnapshotHunkLabel =
-  | 'Remapped'
-  | 'Rhythm'
-  | 'Placement'
-  | 'Hitsounding'
-  | 'Sv'
-  | 'Mixed'
-  | 'Shifted'
-  | 'Volume';
+  'Remapped' | 'Rhythm' | 'Placement' | 'Hitsounding' | 'Sv' | 'Mixed' | 'Shifted' | 'Volume';
 
 /** Changes close together in the song, shown as one row. */
 export type ApiSnapshotHunk = {
@@ -1002,6 +995,8 @@ export type ObjectsOverviewDifficulty = {
   /** Populated by server analysis; omit if using an older API. */
   hitsoundGapPeriods?: ObjectsHitsoundGapPeriod[];
   /** Populated by server analysis; omit if using an older API. */
+  hitsoundSections?: ObjectsHitsoundSection[];
+  /** Populated by server analysis; omit if using an older API. */
   objectTypes?: ObjectsTypeBucket[];
   /** Mania only; null or omitted for other modes. */
   columnUsage?: ObjectsColumnUsage[] | null;
@@ -1070,6 +1065,16 @@ export type ObjectsHitsoundGapPeriod = {
   endTimeMs: number;
 };
 
+/** A stretch where every timing line plays the same: sampleset, custom index, volume and kiai. */
+export type ObjectsHitsoundSection = {
+  startTimeMs: number;
+  endTimeMs: number;
+  sampleset: string;
+  customIndex: number;
+  volume: number;
+  kiai: boolean;
+};
+
 export type ObjectsTimingSegment = {
   startTimeMs: number;
   endTimeMs: number;
@@ -1095,12 +1100,7 @@ export type ObjectsSnappingBucket = {
 export type RcKind = 'Rule' | 'Guideline' | 'Allowance';
 export type RcAutomation = 'Unknown' | 'Automatable' | 'Partial' | 'Manual';
 export type RcCoverage =
-  | 'Covered'
-  | 'Partial'
-  | 'Outdated'
-  | 'Uncovered'
-  | 'Manual'
-  | 'Informational';
+  'Covered' | 'Partial' | 'Outdated' | 'Uncovered' | 'Manual' | 'Informational';
 
 /** How a statement read when its linked checks were last reviewed, if it changed since. */
 export type ApiRcReview = {

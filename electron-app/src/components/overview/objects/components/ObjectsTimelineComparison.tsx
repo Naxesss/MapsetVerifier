@@ -1,11 +1,11 @@
-import { Box, Group, Loader, SegmentedControl, Stack, Switch, Tooltip } from '@mantine/core';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import HitsoundStripLegend from './HitsoundStripLegend.tsx';
+import { Box, Button, Stack, Tooltip } from '@mantine/core';
+import { IconWaveSine } from '@tabler/icons-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import HitsoundWindow from './hitsounds/HitsoundWindow.tsx';
 import ObjectsTimelineComparisonContent from './ObjectsTimelineComparisonContent.tsx';
 import ObjectsTimelineHelpButton from './ObjectsTimelineHelpButton.tsx';
-import TimelineHorizontalReveal from './TimelineHorizontalReveal.tsx';
 import SectionCard from '../../../common/SectionCard.tsx';
-import { HITSOUND_ROW_HEIGHT, ROW_HEIGHT } from '../constants.ts';
+import { ROW_HEIGHT } from '../constants.ts';
 import {
   TimelineControllerProvider,
   TimelineEdgesProvider,
@@ -14,12 +14,7 @@ import {
   TimelineViewportProvider,
   useTimelineController,
 } from '../context/ObjectsTimelineContext.tsx';
-import {
-  DEFAULT_HITSOUND_LAYERS,
-  isHitsoundViewAvailable,
-  type HitsoundLayerVisibility,
-  type TimelineViewMode,
-} from '../hitsoundUtils.ts';
+import { DEFAULT_HITSOUND_LAYERS, isHitsoundViewAvailable } from '../hitsoundUtils.ts';
 import { useHorizontalScrollPan } from '../hooks/useHorizontalScrollPan.ts';
 import { useMeasuredTimelineEdges } from '../hooks/useMeasuredTimelineEdges.ts';
 import { useObjectsTimelineController } from '../hooks/useObjectsTimelineController.ts';
@@ -92,13 +87,8 @@ function ObjectsTimelineComparisonBody({
   );
 
   const hitsoundAvailable = isHitsoundViewAvailable(activeMode);
-  const [selectedViewMode, setSelectedViewMode] = useState<TimelineViewMode>('structure');
-  const effectiveSelectedViewMode =
-    !hitsoundAvailable && selectedViewMode === 'hitsounding' ? 'structure' : selectedViewMode;
-  const viewMode = useDeferredValue(effectiveSelectedViewMode);
-  const isViewModePending = effectiveSelectedViewMode !== viewMode;
-  const [hitsoundLayers, setHitsoundLayers] =
-    useState<HitsoundLayerVisibility>(DEFAULT_HITSOUND_LAYERS);
+  const [hitsoundsOpen, setHitsoundsOpen] = useState(false);
+  const closeHitsounds = useCallback(() => setHitsoundsOpen(false), []);
 
   useEffect(() => {
     return () => {
@@ -106,72 +96,38 @@ function ObjectsTimelineComparisonBody({
     };
   }, [pan.stopDragging]);
 
-  const rowHeight = viewMode === 'hitsounding' ? HITSOUND_ROW_HEIGHT : ROW_HEIGHT;
-
-  const layerToggle = (key: keyof HitsoundLayerVisibility, label: string) => (
-    <Switch
-      key={key}
-      size="xs"
-      checked={hitsoundLayers[key]}
-      onChange={(event) => {
-        const checked = event.currentTarget.checked;
-        setHitsoundLayers((prev) => ({ ...prev, [key]: checked }));
-      }}
-      label={label}
-      styles={{ root: { flexShrink: 0 }, label: { whiteSpace: 'nowrap' } }}
-    />
-  );
-
   const scrollModeExtra = useMemo(
     () => (
       <Tooltip
-        label="Hitsounding view is available for osu! and osu!catch only"
-        disabled={hitsoundAvailable}
+        label={
+          hitsoundAvailable
+            ? 'Compare the hitsounds of every difficulty'
+            : 'Hitsounds are available for osu! and osu!catch only'
+        }
       >
-        <Group gap="xs" wrap="nowrap">
-          <SegmentedControl
-            size="xs"
-            value={effectiveSelectedViewMode}
-            onChange={(value) => setSelectedViewMode(value as TimelineViewMode)}
-            data={[
-              { label: 'Structure', value: 'structure' },
-              {
-                label: 'Hitsounding',
-                value: 'hitsounding',
-                disabled: !hitsoundAvailable,
-              },
-            ]}
-          />
-          {isViewModePending && <Loader size="xs" />}
-        </Group>
+        <Button
+          size="xs"
+          variant="default"
+          leftSection={<IconWaveSine size={14} />}
+          disabled={!hitsoundAvailable}
+          onClick={() => setHitsoundsOpen(true)}
+        >
+          Hitsounds
+        </Button>
       </Tooltip>
     ),
-    [hitsoundAvailable, isViewModePending, effectiveSelectedViewMode]
-  );
-
-  const headerExtra = useMemo(
-    () => (
-      <TimelineHorizontalReveal visible={viewMode === 'hitsounding'}>
-        <Group gap="md">
-          {layerToggle('body', 'Body sounds')}
-          {layerToggle('ticks', 'Ticks')}
-          {layerToggle('sampleset', 'Sample bank')}
-          {layerToggle('gaps', 'Gap overlay')}
-        </Group>
-      </TimelineHorizontalReveal>
-    ),
-    [hitsoundLayers, viewMode]
+    [hitsoundAvailable]
   );
 
   const fullViewValue = useMemo(
     () => ({
-      viewMode,
-      setViewMode: setSelectedViewMode,
-      hitsoundLayers,
-      setHitsoundLayers,
-      rowHeight,
+      viewMode: 'structure' as const,
+      setViewMode: () => {},
+      hitsoundLayers: DEFAULT_HITSOUND_LAYERS,
+      setHitsoundLayers: () => {},
+      rowHeight: ROW_HEIGHT,
     }),
-    [viewMode, hitsoundLayers, rowHeight]
+    []
   );
 
   return (
@@ -184,15 +140,15 @@ function ObjectsTimelineComparisonBody({
                 showVisibilityControls
                 showThemeControls
                 showZoomControls
-                audioUrl={audioUrl}
+                // The window plays the song itself while it is open.
+                audioUrl={hitsoundsOpen ? undefined : audioUrl}
                 scrollModeExtra={scrollModeExtra}
-                headerExtra={headerExtra}
-                aboveTimelineExtra={hitsoundAvailable ? <HitsoundStripLegend /> : undefined}
               />
             </TimelineViewportProvider>
           </TimelineEdgesProvider>
         </TimelinePanProvider>
       </TimelineFullViewProvider>
+      {hitsoundsOpen && <HitsoundWindow onClose={closeHitsounds} audioUrl={audioUrl} />}
     </Box>
   );
 }

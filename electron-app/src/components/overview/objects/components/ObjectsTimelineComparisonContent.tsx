@@ -1,29 +1,16 @@
 import { DndContext } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import {
-  ActionIcon,
-  Box,
-  Collapse,
-  Group,
-  Paper,
-  Select,
-  Stack,
-  Text,
-  Tooltip,
-} from '@mantine/core';
+import { ActionIcon, Box, Group, Paper, Select, Stack, Text, Tooltip } from '@mantine/core';
 import { IconEye, IconEyeOff } from '@tabler/icons-react';
 import { useCallback, useMemo } from 'react';
 import SortableTimelineDifficultyRow from './SortableTimelineDifficultyRow.tsx';
 import TimelineAxisRow from './TimelineAxisRow.tsx';
-import TimelineHorizontalReveal from './TimelineHorizontalReveal.tsx';
 import TimelinePlaybackControls from './TimelinePlaybackControls.tsx';
 import TimelinePlaybackGuard from './TimelinePlaybackGuard.tsx';
-import TimelineZoomControls from './TimelineZoomControls.tsx';
-import { TIMELINE_VIEW_MODE_TRANSITION_MS } from '../constants.ts';
 import TimelineShortcutHints from './TimelineShortcutHints.tsx';
+import TimelineZoomControls from './TimelineZoomControls.tsx';
 import {
   useTimelineController,
-  useTimelineDisplay,
   useTimelineEdges,
   useTimelinePan,
   useTimelineScale,
@@ -52,7 +39,6 @@ export type ObjectsTimelineComparisonContentProps = {
   showThemeControls?: boolean;
   showZoomControls?: boolean;
   headerExtra?: React.ReactNode;
-  aboveTimelineExtra?: React.ReactNode;
   audioUrl?: string;
 };
 
@@ -63,7 +49,6 @@ export default function ObjectsTimelineComparisonContent({
   showThemeControls = true,
   showZoomControls = true,
   headerExtra,
-  aboveTimelineExtra,
   audioUrl,
 }: ObjectsTimelineComparisonContentProps) {
   const controller = useTimelineController();
@@ -80,7 +65,7 @@ export default function ObjectsTimelineComparisonContent({
     dnd,
   } = controller;
 
-  const { viewMode } = useTimelineDisplay();
+  const shownDifficulties = orderedDifficulties;
 
   const { tickStep, setTickStep } = useTimelineScrollTickStep();
 
@@ -255,40 +240,23 @@ export default function ObjectsTimelineComparisonContent({
                 </Group>
               )}
               {showThemeControls && (
-                <TimelineHorizontalReveal
-                  visible={viewMode === 'structure'}
-                  spacing="var(--mantine-spacing-sm)"
-                >
-                  <Tooltip label="Timeline object style">
-                    <Select
-                      aria-label="Timeline object style"
-                      size="xs"
-                      w={108}
-                      data={TIMELINE_THEME_VARIANT_OPTIONS}
-                      value={timelineThemeVariant}
-                      allowDeselect={false}
-                      comboboxProps={{ withinPortal: true }}
-                      onChange={(value) =>
-                        setTimelineThemeVariant(parseTimelineThemeVariant(value))
-                      }
-                    />
-                  </Tooltip>
-                </TimelineHorizontalReveal>
+                <Tooltip label="Timeline object style">
+                  <Select
+                    aria-label="Timeline object style"
+                    size="xs"
+                    w={108}
+                    data={TIMELINE_THEME_VARIANT_OPTIONS}
+                    value={timelineThemeVariant}
+                    allowDeselect={false}
+                    comboboxProps={{ withinPortal: true }}
+                    onChange={(value) => setTimelineThemeVariant(parseTimelineThemeVariant(value))}
+                  />
+                </Tooltip>
               )}
               {showZoomControls && <TimelineZoomControls />}
             </Group>
           )}
         </Group>
-      )}
-
-      {aboveTimelineExtra && (
-        <Collapse
-          in={viewMode === 'hitsounding'}
-          transitionDuration={TIMELINE_VIEW_MODE_TRANSITION_MS}
-          animateOpacity
-        >
-          {aboveTimelineExtra}
-        </Collapse>
       )}
 
       <Box pos="relative">
@@ -359,10 +327,10 @@ export default function ObjectsTimelineComparisonContent({
                 onDragCancel={dnd.onDragCancel}
               >
                 <SortableContext
-                  items={orderedDifficulties.map(getDifficultyKey)}
+                  items={shownDifficulties.map(getDifficultyKey)}
                   strategy={verticalListSortingStrategy}
                 >
-                  {orderedDifficulties.map((difficulty) => {
+                  {shownDifficulties.map((difficulty) => {
                     const difficultyKey = getDifficultyKey(difficulty);
                     const isVisible = visibilityByDifficulty[difficultyKey] !== false;
 
