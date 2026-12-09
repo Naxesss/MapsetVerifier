@@ -12,12 +12,15 @@ import TimelineObjectHeadHovercard from './TimelineObjectHeadHovercard.tsx';
 import { useOpenOsuTimestamp } from '../../../../hooks/useOpenOsuTimestamp.ts';
 import AutoResizeCanvas from '../../../common/AutoResizeCanvas.tsx';
 import {
+  LABEL_WIDTH,
+  MAX_TIMELINE_CANVAS_TILE_WIDTH,
   TIMELINE_VIEW_MODE_TRANSITION_EASING,
   TIMELINE_VIEW_MODE_TRANSITION_MS,
 } from '../constants.ts';
 import { useHitsoundCompare } from '../context/HitsoundCompareContext.tsx';
 import {
   useTimelineDisplay,
+  useTimelineEdges,
   useTimelinePan,
   useTimelineScale,
   useTimelineViewport,
@@ -25,6 +28,7 @@ import {
 import { findNearestMomentTime, getDifficultyHitsounds } from '../hitsoundComparison.ts';
 import { type HitsoundLayerVisibility, type TimelineViewMode } from '../hitsoundUtils.ts';
 import { useElementVisibility } from '../hooks/useElementVisibility.ts';
+import { useHorizontalView } from '../horizontalView.tsx';
 import {
   drawTimelineRow,
   findTimelineObjectHeadAtX,
@@ -166,6 +170,19 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
     ]
   );
 
+  // Read from the view, which already knows where it is after a zoom step.
+  const view = useHorizontalView();
+  const { originX } = useTimelineEdges();
+  const isInView = useMemo(() => {
+    if (!view) {
+      return undefined;
+    }
+    return () => {
+      const left = originX + tile.startX - view.scrollLeft;
+      return left + tile.width > LABEL_WIDTH && left < view.clientWidth;
+    };
+  }, [originX, tile.startX, tile.width, view]);
+
   return (
     <div
       style={{
@@ -174,13 +191,18 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
         top: 0,
         width: tile.width,
         height,
+        overflow: 'hidden',
       }}
     >
+      {/* Always a whole tile wide, cut to the tile's width: a canvas that changes size throws its
+          picture away and makes a new one, which the last tile of every row did on each zoom step. */}
       <AutoResizeCanvas
         maxPixelRatio={1}
         deferOffscreen
-        fixedWidth={tile.width}
+        isInView={isInView}
+        fixedWidth={MAX_TIMELINE_CANVAS_TILE_WIDTH}
         fixedHeight={height}
+        style={{ width: MAX_TIMELINE_CANVAS_TILE_WIDTH }}
         draw={draw}
         redrawDeps={redrawDeps}
       />

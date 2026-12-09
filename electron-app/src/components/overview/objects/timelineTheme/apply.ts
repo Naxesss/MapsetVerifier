@@ -1,4 +1,5 @@
 import { withAlpha } from '../../../../utils/color.ts';
+import type { Canvas2D } from '../canvasSprites.ts';
 import type {
   AlphaFill,
   AlphaStroke,
@@ -15,19 +16,11 @@ export function resolveColor(ref: ColorRef, objectColor: string): string {
   return ref.kind === 'object' ? objectColor : ref.color;
 }
 
-export function applyAlphaFill(
-  ctx: CanvasRenderingContext2D,
-  fill: AlphaFill,
-  objectColor: string
-): void {
+export function applyAlphaFill(ctx: Canvas2D, fill: AlphaFill, objectColor: string): void {
   ctx.fillStyle = withAlpha(resolveColor(fill.color, objectColor), fill.alpha);
 }
 
-export function applyAlphaStroke(
-  ctx: CanvasRenderingContext2D,
-  stroke: AlphaStroke,
-  objectColor: string
-): void {
+export function applyAlphaStroke(ctx: Canvas2D, stroke: AlphaStroke, objectColor: string): void {
   ctx.strokeStyle = withAlpha(resolveColor(stroke.color, objectColor), stroke.alpha);
   ctx.lineWidth = stroke.width;
   if (stroke.lineCap) {
@@ -36,7 +29,7 @@ export function applyAlphaStroke(
 }
 
 export function drawThemedCircle(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2D,
   x: number,
   centerY: number,
   radius: number,
@@ -53,7 +46,7 @@ export function drawThemedCircle(
 
 /** Slider head/tail: normal circle with a small white center dot. */
 export function drawThemedSliderEndpoint(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2D,
   x: number,
   centerY: number,
   radius: number,
@@ -71,7 +64,7 @@ export function drawThemedSliderEndpoint(
 }
 
 export function drawThemedLineBody(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2D,
   startX: number,
   endX: number,
   centerY: number,
@@ -94,7 +87,7 @@ export function drawThemedLineBody(
 }
 
 export function drawThemedHoldNote(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2D,
   startX: number,
   endX: number,
   centerY: number,
@@ -112,7 +105,7 @@ export function drawThemedHoldNote(
 }
 
 export function drawThemedSpinnerMarker(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2D,
   x: number,
   centerY: number,
   objectColor: string,
@@ -173,7 +166,7 @@ export function drawThemedSpinnerMarker(
 }
 
 export function drawThemedObjectMarkerEdge(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2D,
   objectColor: string,
   markerTheme: TimelineObjectMarkerTheme
 ): void {
@@ -185,7 +178,7 @@ export function drawThemedObjectMarkerEdge(
 }
 
 export function drawThemedTailSquare(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2D,
   x: number,
   centerY: number,
   markerTheme: TimelineObjectMarkerTheme
@@ -195,7 +188,7 @@ export function drawThemedTailSquare(
 }
 
 export function drawThemedReverseArrow(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2D,
   x: number,
   centerY: number,
   size: number,

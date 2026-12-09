@@ -20,6 +20,7 @@ import {
   useTimelineScale,
   useTimelineVisibility,
 } from '../context/ObjectsTimelineContext.tsx';
+import { TimelineTrack } from '../horizontalView.tsx';
 import type { ObjectsOverviewDifficulty } from '../../../../Types';
 
 interface SortableTimelineDifficultyRowProps {
@@ -60,15 +61,22 @@ function SortableTimelineDifficultyRow({
     },
   });
 
+  const frameStyle = {
+    borderRadius: theme.radius.sm,
+    overflow: 'hidden',
+    border: `1px solid ${isOver ? withAlpha(dropIndicatorColor, 0.75) : theme.colors.dark[4]}`,
+    boxShadow: isOver ? `0 0 0 1px ${withAlpha(dropIndicatorColor, 0.35)} inset` : undefined,
+    boxSizing: 'border-box',
+  } as const;
+
   return (
-    <Box
+    <div
       ref={setNodeRef}
       style={{
         position: 'relative',
         display: 'flex',
         alignItems: 'stretch',
-        width: contentWidth,
-        minWidth: contentWidth,
+        width: '100%',
         height: visibleRowHeight,
         borderRadius: theme.radius.sm,
         background: isOver ? withAlpha(dropIndicatorColor, 0.08) : undefined,
@@ -78,10 +86,9 @@ function SortableTimelineDifficultyRow({
         transition: [transition, rowHeightTransition].filter(Boolean).join(', '),
       }}
     >
-      <Box
+      <div
         style={{
-          position: 'sticky',
-          left: 0,
+          position: 'relative',
           zIndex: 2,
           display: 'flex',
           alignItems: 'center',
@@ -167,39 +174,50 @@ function SortableTimelineDifficultyRow({
             {isVisible ? <IconEye size={16} /> : <IconEyeOff size={16} />}
           </ActionIcon>
         </Flex>
-      </Box>
-      <Box style={{ flex: `0 0 ${originX - LABEL_WIDTH}px` }} />
-      <Box
-        h={visibleRowHeight}
+      </div>
+      {/* The visible part of the row; the drawing inside slides with the view. */}
+      <div
         style={{
-          flex: `0 0 ${timelineWidth}px`,
-          minWidth: timelineWidth,
-          width: timelineWidth,
-          borderRadius: theme.radius.sm,
-          overflow: 'hidden',
-          border: `1px solid ${isOver ? withAlpha(dropIndicatorColor, 0.75) : theme.colors.dark[4]}`,
-          boxShadow: isOver ? `0 0 0 1px ${withAlpha(dropIndicatorColor, 0.35)} inset` : undefined,
-          boxSizing: 'border-box',
+          flex: '1 1 auto',
+          minWidth: 0,
+          position: 'relative',
+          overflow: 'clip',
           transition: rowHeightTransition,
         }}
       >
         {isVisible ? (
-          <TimelineRow difficulty={difficulty} height={visibleRowHeight} />
-        ) : (
-          <Flex
-            h="100%"
-            px="sm"
-            py={HIDDEN_ROW_VERTICAL_PADDING}
-            align="center"
-            style={{ boxSizing: 'border-box' }}
+          <TimelineTrack
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: -LABEL_WIDTH,
+              width: contentWidth,
+            }}
           >
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: originX,
+                width: timelineWidth,
+                ...frameStyle,
+              }}
+            >
+              <TimelineRow difficulty={difficulty} height={visibleRowHeight} />
+            </div>
+          </TimelineTrack>
+        ) : (
+          // Stays in sight, so the hidden row reads as hidden wherever the view is.
+          <Flex h="100%" px="sm" py={HIDDEN_ROW_VERTICAL_PADDING} align="center" style={frameStyle}>
             <Text size="xs" c="dimmed" lh={1.2}>
               Timeline hidden for this difficulty.
             </Text>
           </Flex>
         )}
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 }
 

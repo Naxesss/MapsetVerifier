@@ -1,3 +1,9 @@
+import {
+  createSpriteStamper,
+  spriteKeyOf,
+  type Canvas2D,
+  type SpriteStamper,
+} from './canvasSprites.ts';
 import { REVERSE_ARROW_ICON_SIZE, SLIDER_TICK_DOT_RADIUS } from './constants.ts';
 import { getDifficultyHitsounds, type HitsoundRowComparison } from './hitsoundComparison.ts';
 import { drawHitsoundSnapGrid, getHitsoundSnapSections } from './hitsoundSnap.ts';
@@ -176,6 +182,8 @@ export function drawTimelineRow(
     return;
   }
 
+  const sprites = createSpriteStamper(ctx);
+
   ctx.strokeStyle = withAlpha(theme.colors.dark[2], 0.35);
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -232,6 +240,7 @@ export function drawTimelineRow(
     const timelineObject = drawObjects[index];
     drawTimelineObject(
       ctx,
+      sprites,
       timelineObject,
       visualTheme,
       startTimeMs,
@@ -243,7 +252,7 @@ export function drawTimelineRow(
     );
 
     if (timelineObject.objectType === 'Slider') {
-      drawSliderTickDots(ctx, {
+      drawSliderTickDots(sprites, {
         samples: sliderTickSamples,
         startTimeMs,
         durationMs,
@@ -258,7 +267,7 @@ export function drawTimelineRow(
 
     if (timelineObject.objectType !== 'Circle') {
       drawTimelineObjectMarkers(
-        ctx,
+        sprites,
         timelineObject,
         visualTheme,
         startTimeMs,
@@ -764,19 +773,33 @@ function drawTimingGrid(
     }
   }
 
+  // One path per colour: the lines never cross, so this draws the same as one stroke each.
   const tickBottomY = height - 6;
-  for (const tickLine of Array.from(tickLines.values()).sort((left, right) => left.x - right.x)) {
-    ctx.strokeStyle = withAlpha(tickLine.color, tickLine.alpha);
-    ctx.lineWidth = 1;
+  const linesByStyle = new Map<string, { x: number; height: number }[]>();
+  for (const tickLine of tickLines.values()) {
+    const style = withAlpha(tickLine.color, tickLine.alpha);
+    let lines = linesByStyle.get(style);
+    if (!lines) {
+      lines = [];
+      linesByStyle.set(style, lines);
+    }
+    lines.push(tickLine);
+  }
+  ctx.lineWidth = 1;
+  for (const [style, lines] of linesByStyle) {
+    ctx.strokeStyle = style;
     ctx.beginPath();
-    ctx.moveTo(tickLine.x, tickBottomY - tickLine.height);
-    ctx.lineTo(tickLine.x, tickBottomY);
+    for (const line of lines) {
+      ctx.moveTo(line.x, tickBottomY - line.height);
+      ctx.lineTo(line.x, tickBottomY);
+    }
     ctx.stroke();
   }
 }
 
 function drawTimelineObject(
   ctx: CanvasRenderingContext2D,
+  sprites: SpriteStamper,
   timelineObject: ObjectsTimelineObject,
   visualTheme: TimelineVisualTheme,
   startTimeMs: number,
@@ -796,7 +819,7 @@ function drawTimelineObject(
       return;
     }
 
-    drawThemedCircle(ctx, x, centerY, circleRadius, color, visualTheme.circle);
+    stampCircle(sprites, x, centerY, circleRadius, color, visualTheme);
     return;
   }
 
@@ -814,7 +837,7 @@ function drawTimelineObject(
 }
 
 function drawTimelineObjectMarkers(
-  ctx: CanvasRenderingContext2D,
+  sprites: SpriteStamper,
   timelineObject: ObjectsTimelineObject,
   visualTheme: TimelineVisualTheme,
   startTimeMs: number,
@@ -844,12 +867,12 @@ function drawTimelineObjectMarkers(
     if (drawnMarkers.has(markerKey)) continue;
 
     drawnMarkers.add(markerKey);
-    drawObjectMarker(ctx, timelineObject, visualTheme, edge.partName, x, centerY);
+    drawObjectMarker(sprites, timelineObject, visualTheme, edge.partName, x, centerY);
   }
 }
 
 function drawSliderTickDots(
-  ctx: CanvasRenderingContext2D,
+  sprites: SpriteStamper,
   {
     samples,
     startTimeMs,
@@ -904,9 +927,6 @@ function drawSliderTickDots(
     endIndexExclusive += 1;
   }
 
-  ctx.save();
-  ctx.fillStyle = withAlpha('#ffffff', SLIDER_TICK_DOT_ALPHA);
-
   for (let index = startIndex; index < endIndexExclusive; index += 1) {
     const sample = samples[index];
     if (sample.source !== 'Tick' || sample.objectType !== 'Slider') {
@@ -918,12 +938,39 @@ function drawSliderTickDots(
       continue;
     }
 
-    ctx.beginPath();
-    ctx.arc(x, centerY, SLIDER_TICK_DOT_RADIUS, 0, Math.PI * 2);
-    ctx.fill();
+    sprites.stamp('tick', x, centerY, SPRITE_HALF_SIZE_TICK, SPRITE_HALF_SIZE_TICK, drawTickDot);
   }
+}
 
-  ctx.restore();
+const SPRITE_HALF_SIZE_TICK = SLIDER_TICK_DOT_RADIUS + 2;
+
+function drawTickDot(spriteCtx: Canvas2D) {
+  spriteCtx.fillStyle = withAlpha('#ffffff', SLIDER_TICK_DOT_ALPHA);
+  spriteCtx.beginPath();
+  spriteCtx.arc(0, 0, SLIDER_TICK_DOT_RADIUS, 0, Math.PI * 2);
+  spriteCtx.fill();
+}
+
+/** Room around a marker for its outline and soft edge. */
+const SPRITE_MARGIN_PX = 6;
+
+function stampCircle(
+  sprites: SpriteStamper,
+  x: number,
+  y: number,
+  radius: number,
+  color: string,
+  visualTheme: TimelineVisualTheme
+) {
+  const half = radius + SPRITE_MARGIN_PX;
+  sprites.stamp(
+    `circle|${spriteKeyOf(visualTheme.circle)}|${radius}|${color}`,
+    x,
+    y,
+    half,
+    half,
+    (spriteCtx) => drawThemedCircle(spriteCtx, 0, 0, radius, color, visualTheme.circle)
+  );
 }
 
 function drawObjectBody(
@@ -987,7 +1034,7 @@ function drawObjectBody(
 }
 
 function drawObjectMarker(
-  ctx: CanvasRenderingContext2D,
+  sprites: SpriteStamper,
   timelineObject: ObjectsTimelineObject,
   visualTheme: TimelineVisualTheme,
   partName: string,
@@ -998,42 +1045,56 @@ function drawObjectMarker(
   const color = visualTheme.resolveObjectColor(timelineObject);
   const isSlider = timelineObject.objectType === 'Slider';
   const circleRadius = visualTheme.circleRadius(timelineObject);
+  const themeKey = spriteKeyOf(visualTheme);
 
   if (timelineObject.objectType === 'Spinner') {
-    drawThemedSpinnerMarker(
-      ctx,
-      x,
-      centerY,
-      color,
-      visualTheme.spinnerMarkerRadius,
-      visualTheme.spinnerMarker
+    const radius = visualTheme.spinnerMarkerRadius;
+    const half = radius + SPRITE_MARGIN_PX;
+    sprites.stamp(`spinner|${themeKey}|${color}`, x, centerY, half, half, (spriteCtx) =>
+      drawThemedSpinnerMarker(spriteCtx, 0, 0, color, radius, visualTheme.spinnerMarker)
     );
     return;
   }
 
+  const half = circleRadius + SPRITE_MARGIN_PX;
+
   if (lowerPart.includes('reverse') || lowerPart.includes('repeat')) {
-    drawThemedCircle(ctx, x, centerY, circleRadius, color, visualTheme.circle);
-    drawThemedReverseArrow(ctx, x, centerY, REVERSE_ARROW_ICON_SIZE, visualTheme.reverseArrow);
-    return;
-  }
-
-  if (lowerPart.includes('tail') || lowerPart.includes('end')) {
-    if (isSlider) {
-      drawThemedSliderEndpoint(ctx, x, centerY, circleRadius, color, visualTheme.circle);
-      return;
-    }
-
-    drawThemedObjectMarkerEdge(ctx, color, visualTheme.objectMarker);
-    drawThemedTailSquare(ctx, x, centerY, visualTheme.objectMarker);
+    sprites.stamp(
+      `reverse|${themeKey}|${circleRadius}|${color}`,
+      x,
+      centerY,
+      half,
+      half,
+      (spriteCtx) => {
+        drawThemedCircle(spriteCtx, 0, 0, circleRadius, color, visualTheme.circle);
+        drawThemedReverseArrow(spriteCtx, 0, 0, REVERSE_ARROW_ICON_SIZE, visualTheme.reverseArrow);
+      }
+    );
     return;
   }
 
   if (isSlider) {
-    drawThemedSliderEndpoint(ctx, x, centerY, circleRadius, color, visualTheme.circle);
+    sprites.stamp(
+      `endpoint|${themeKey}|${circleRadius}|${color}`,
+      x,
+      centerY,
+      half,
+      half,
+      (spriteCtx) =>
+        drawThemedSliderEndpoint(spriteCtx, 0, 0, circleRadius, color, visualTheme.circle)
+    );
     return;
   }
 
-  drawThemedCircle(ctx, x, centerY, circleRadius, color, visualTheme.circle);
+  if (lowerPart.includes('tail') || lowerPart.includes('end')) {
+    sprites.stamp(`tail|${themeKey}|${color}`, x, centerY, half, half, (spriteCtx) => {
+      drawThemedObjectMarkerEdge(spriteCtx, color, visualTheme.objectMarker);
+      drawThemedTailSquare(spriteCtx, 0, 0, visualTheme.objectMarker);
+    });
+    return;
+  }
+
+  stampCircle(sprites, x, centerY, circleRadius, color, visualTheme);
 }
 
 function drawBreakPauseIcon(

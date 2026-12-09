@@ -18,6 +18,12 @@ interface AutoResizeCanvasProps {
    * `draw` must then clear the canvas itself, as one of the same size is not cleared for it.
    */
   deferOffscreen?: boolean;
+  /**
+   * Whether the canvas is in sight right now, when the caller knows better than the browser.
+   * The browser reports a canvas coming into sight a frame late, so one that a zoom or a move
+   * brought in would keep its old picture for a frame: a flicker.
+   */
+  isInView?: () => boolean;
 }
 
 /** An off-screen canvas is drawn by this time at the latest, even if the page never idles. */
@@ -60,6 +66,7 @@ const AutoResizeCanvas: React.FC<AutoResizeCanvasProps> = ({
   redrawDeps,
   maxPixelRatio,
   deferOffscreen = false,
+  isInView,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -75,9 +82,11 @@ const AutoResizeCanvas: React.FC<AutoResizeCanvasProps> = ({
     return observeVisibility(container);
   }, [deferOffscreen]);
 
+  const isInViewRef = useRef(isInView);
   useLayoutEffect(() => {
     drawRef.current = draw;
-  }, [draw]);
+    isInViewRef.current = isInView;
+  }, [draw, isInView]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -123,7 +132,10 @@ const AutoResizeCanvas: React.FC<AutoResizeCanvasProps> = ({
 
       const paintFixed = () => paint(fixedWidth, fixedHeight);
       // Not yet reported counts as in sight: a canvas that just appeared is drawn right away.
-      if (deferOffscreen && inWindow.get(container) === false) {
+      const offscreen = isInViewRef.current
+        ? !isInViewRef.current()
+        : inWindow.get(container) === false;
+      if (deferOffscreen && offscreen) {
         let idle = 0;
         const paintOnce = () => {
           window.cancelIdleCallback(idle);

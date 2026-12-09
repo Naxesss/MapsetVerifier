@@ -1,14 +1,12 @@
 import { DndContext } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { ActionIcon, Box, Group, Paper, Select, Stack, Text, Tooltip } from '@mantine/core';
-import { IconEye, IconEyeOff } from '@tabler/icons-react';
-import { useCallback, useMemo } from 'react';
+import { Paper, Stack, Text } from '@mantine/core';
+import { useCallback, useLayoutEffect, useMemo } from 'react';
+import HitsoundSongStrip from './hitsounds/HitsoundSongStrip.tsx';
 import SortableTimelineDifficultyRow from './SortableTimelineDifficultyRow.tsx';
 import TimelineAxisRow from './TimelineAxisRow.tsx';
-import TimelinePlaybackControls from './TimelinePlaybackControls.tsx';
+import TimelineDock from './TimelineDock.tsx';
 import TimelinePlaybackGuard from './TimelinePlaybackGuard.tsx';
-import TimelineShortcutHints from './TimelineShortcutHints.tsx';
-import TimelineZoomControls from './TimelineZoomControls.tsx';
 import { LABEL_WIDTH } from '../constants.ts';
 import {
   useTimelineController,
@@ -17,39 +15,29 @@ import {
   useTimelineScale,
 } from '../context/ObjectsTimelineContext.tsx';
 import { usePreserveTimelineScrollOnZoom } from '../hooks/usePreserveTimelineScrollOnZoom.ts';
-import { useTimelineModifierKeys } from '../hooks/useTimelineModifierKeys.ts';
 import { useTimelinePlayback } from '../hooks/useTimelinePlayback.ts';
 import { useTimelineScrollTickStep } from '../hooks/useTimelineScrollTickStep.ts';
 import { readTimelineOverscanWindowMs } from '../hooks/useTimelineViewportRange.ts';
 import { useTimelineWheelSeek } from '../hooks/useTimelineWheelSeek.ts';
-import {
-  parseTimelineThemeVariant,
-  TIMELINE_THEME_VARIANT_OPTIONS,
-} from '../timelineTheme/selection.ts';
+import { TimelineTrack, useHorizontalView, type HorizontalScroller } from '../horizontalView.tsx';
 import {
   buildAllRoundedEdgeTimes,
   buildTimelineSnapTicks,
   getAdjacentTimingSnapTickBySteps,
   getDifficultyKey,
+  getTimelineTimeFromX,
+  getTimelineX,
 } from '../timelineUtils.ts';
 
 export type ObjectsTimelineComparisonContentProps = {
-  showScrollModeControls?: boolean;
-  scrollModeExtra?: React.ReactNode;
-  showVisibilityControls?: boolean;
-  showThemeControls?: boolean;
-  showZoomControls?: boolean;
-  headerExtra?: React.ReactNode;
   audioUrl?: string;
 };
 
+/**
+ * The rows of the Objects timeline with the times above them and the song's controls below, laid
+ * out and moved as in the Hitsounds window.
+ */
 export default function ObjectsTimelineComparisonContent({
-  showScrollModeControls = true,
-  scrollModeExtra,
-  showVisibilityControls = true,
-  showThemeControls = true,
-  showZoomControls = true,
-  headerExtra,
   audioUrl,
 }: ObjectsTimelineComparisonContentProps) {
   const controller = useTimelineController();
@@ -57,20 +45,27 @@ export default function ObjectsTimelineComparisonContent({
   const { scrollRef, isPanningTimeline, handleMouseDown, handleMouseMove, stopDragging } = pan;
   const { startTimeMs, endTimeMs, timelineWidth } = useTimelineScale();
   const { originX, endPaddingPx } = useTimelineEdges();
+  const view = useHorizontalView();
+  const horizontalRef = useMemo<React.RefObject<HorizontalScroller | null>>(
+    () => ({ current: view }),
+    [view]
+  );
 
   const {
     rows: { orderedDifficulties },
-    visibility: { visibilityByDifficulty, setManyVisible },
-    display: { timelineThemeVariant, setTimelineThemeVariant },
+    visibility: { visibilityByDifficulty },
     zoom: { adjustZoom },
     dnd,
   } = controller;
 
-  const shownDifficulties = orderedDifficulties;
+  const contentWidth = originX + timelineWidth + endPaddingPx;
+  const durationMs = Math.max(1, endTimeMs - startTimeMs);
+  // Before the zoom keeps its place below, which reads how far the view can go.
+  useLayoutEffect(() => view?.setContentWidth(contentWidth), [contentWidth, view]);
 
   const { tickStep } = useTimelineScrollTickStep();
 
-  const visibleDifficultiesForSnapTicks = useMemo(
+  const visibleDifficulties = useMemo(
     () =>
       orderedDifficulties.filter(
         (difficulty) => visibilityByDifficulty[getDifficultyKey(difficulty)] !== false
@@ -80,19 +75,19 @@ export default function ObjectsTimelineComparisonContent({
 
   // O(objects) — independent of scroll. Snap ticks are built from this at seek time.
   const roundedEdgeTimes = useMemo(
-    () => buildAllRoundedEdgeTimes(visibleDifficultiesForSnapTicks),
-    [visibleDifficultiesForSnapTicks]
+    () => buildAllRoundedEdgeTimes(visibleDifficulties),
+    [visibleDifficulties]
   );
 
   const resolveSnapTicks = useCallback(() => {
-    const scrollElement = scrollRef.current;
-    const snapWindow = scrollElement
-      ? readTimelineOverscanWindowMs(scrollElement, timelineWidth, startTimeMs, endTimeMs, originX)
+    const scroller = view ?? scrollRef.current;
+    const snapWindow = scroller
+      ? readTimelineOverscanWindowMs(scroller, timelineWidth, startTimeMs, endTimeMs, originX)
       : { windowStartMs: startTimeMs, windowEndMs: endTimeMs };
 
     return {
       snapTicks: buildTimelineSnapTicks(
-        visibleDifficultiesForSnapTicks,
+        visibleDifficulties,
         roundedEdgeTimes,
         snapWindow.windowStartMs,
         snapWindow.windowEndMs
@@ -107,11 +102,13 @@ export default function ObjectsTimelineComparisonContent({
     scrollRef,
     startTimeMs,
     timelineWidth,
-    visibleDifficultiesForSnapTicks,
+    view,
+    visibleDifficulties,
   ]);
 
   useTimelineWheelSeek({
     scrollRef,
+    horizontalRef,
     timelineWidth,
     startTimeMs,
     endTimeMs,
@@ -122,7 +119,7 @@ export default function ObjectsTimelineComparisonContent({
   });
 
   usePreserveTimelineScrollOnZoom({
-    scrollRef,
+    scrollRef: horizontalRef,
     timelineWidth,
     startTimeMs,
     endTimeMs,
@@ -132,6 +129,7 @@ export default function ObjectsTimelineComparisonContent({
   const playback = useTimelinePlayback({
     audioUrl,
     scrollRef,
+    horizontalRef,
     timelineWidth,
     startTimeMs,
     endTimeMs,
@@ -161,200 +159,177 @@ export default function ObjectsTimelineComparisonContent({
     [getTimeMs, resolveSnapTicks, seek, tickStep]
   );
 
-  const contentWidth = originX + timelineWidth + endPaddingPx;
+  // Read when needed rather than kept as state: it changes every frame while the song plays.
+  const readVisibleRange = useCallback(() => {
+    const scroller = view;
+    if (!scroller) {
+      return { startMs: startTimeMs, endMs: endTimeMs };
+    }
+    const fromX = scroller.scrollLeft + LABEL_WIDTH - originX;
+    const toX = scroller.scrollLeft + scroller.clientWidth - originX;
+    return {
+      startMs: getTimelineTimeFromX(fromX, startTimeMs, durationMs, timelineWidth),
+      endMs: getTimelineTimeFromX(toX, startTimeMs, durationMs, timelineWidth),
+    };
+  }, [durationMs, endTimeMs, originX, startTimeMs, timelineWidth, view]);
 
-  const visibleCount = orderedDifficulties.filter(
-    (difficulty) => visibilityByDifficulty[getDifficultyKey(difficulty)] !== false
-  ).length;
-  const allVisible = orderedDifficulties.length > 0 && visibleCount === orderedDifficulties.length;
-  const allHidden = orderedDifficulties.length > 0 && visibleCount === 0;
+  const scrollToTime = useCallback(
+    (timeMs: number) => {
+      const scroller = view;
+      if (!scroller) {
+        return;
+      }
+      const x = originX + getTimelineX(timeMs, startTimeMs, durationMs, timelineWidth);
+      const middle = LABEL_WIDTH + (scroller.clientWidth - LABEL_WIDTH) / 2;
+      scroller.scrollTo({ left: x - middle });
+    },
+    [durationMs, originX, startTimeMs, timelineWidth, view]
+  );
 
-  const setSelectedDifficultyVisibility = (visible: boolean) => {
-    setManyVisible(orderedDifficulties, visible);
+  /** Whether a point is over the moving part, not the name column. */
+  const isOverTimeline = (clientX: number) => {
+    const scroller = scrollRef.current;
+    return !!scroller && clientX >= scroller.getBoundingClientRect().left + LABEL_WIDTH;
   };
 
-  const { shiftHeld, ctrlHeld } = useTimelineModifierKeys();
-  const scrollModeActive = shiftHeld && !ctrlHeld;
-  const zoomModeActive = ctrlHeld && !shiftHeld;
-
-  const hasRightHeaderControls =
-    showVisibilityControls || showThemeControls || showZoomControls || !!headerExtra;
-
-  const showHeaderRow = showScrollModeControls || !!scrollModeExtra || hasRightHeaderControls;
-
   return (
-    <Stack gap="md">
-      {showHeaderRow && (
-        <Group gap="sm" align="center" wrap="wrap" w="100%">
-          {(showScrollModeControls || scrollModeExtra) && (
-            <Group
-              gap="sm"
-              wrap="wrap"
-              align="center"
-              data-stop-timeline-pan="true"
-              data-timeline-wheel-ignore="true"
-            >
-              {audioUrl && (
-                <TimelinePlaybackControls
-                  isPlaying={isPlaying}
-                  isUnavailable={isUnavailable}
-                  toggle={toggle}
-                  setVolume={setVolume}
-                />
-              )}
-              {scrollModeExtra}
-            </Group>
-          )}
-          {hasRightHeaderControls && (
-            <Group gap="sm" align="center" wrap="wrap" justify="flex-end" ml="auto">
-              {headerExtra}
-              {showVisibilityControls && (
-                <Group gap="xs" align="center" wrap="nowrap">
-                  <Tooltip label="Show all difficulties">
-                    <ActionIcon
-                      variant="default"
-                      aria-label="Show all difficulties"
-                      disabled={orderedDifficulties.length === 0 || allVisible}
-                      onClick={() => setSelectedDifficultyVisibility(true)}
-                    >
-                      <IconEye size={16} />
-                    </ActionIcon>
-                  </Tooltip>
-                  <Tooltip label="Hide all difficulties">
-                    <ActionIcon
-                      variant="default"
-                      aria-label="Hide all difficulties"
-                      disabled={orderedDifficulties.length === 0 || allHidden}
-                      onClick={() => setSelectedDifficultyVisibility(false)}
-                    >
-                      <IconEyeOff size={16} />
-                    </ActionIcon>
-                  </Tooltip>
-                </Group>
-              )}
-              {showThemeControls && (
-                <Tooltip label="Timeline object style">
-                  <Select
-                    aria-label="Timeline object style"
-                    size="xs"
-                    w={108}
-                    data={TIMELINE_THEME_VARIANT_OPTIONS}
-                    value={timelineThemeVariant}
-                    allowDeselect={false}
-                    comboboxProps={{ withinPortal: true }}
-                    onChange={(value) => setTimelineThemeVariant(parseTimelineThemeVariant(value))}
-                  />
-                </Tooltip>
-              )}
-              {showZoomControls && <TimelineZoomControls />}
-            </Group>
-          )}
-        </Group>
-      )}
-
-      <Box pos="relative">
+    <Stack gap="sm">
+      <div style={{ position: 'relative' }}>
         {isPlaying && (
-          <TimelinePlaybackGuard adjustZoom={adjustZoom} onStep={stepPlayback} pan={pan} />
+          // Only over the moving part: the names stay usable.
+          <TimelinePlaybackGuard
+            adjustZoom={adjustZoom}
+            onStep={stepPlayback}
+            pan={pan}
+            area={{ left: LABEL_WIDTH }}
+          />
         )}
-        <Box
+        <div
           ref={scrollRef}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
+          onMouseDown={(event) => {
+            if (isOverTimeline(event.clientX)) {
+              handleMouseDown(event);
+            }
+          }}
+          onMouseMove={(event) => {
+            handleMouseMove(event);
+            // The names belong to their column, not to the timeline.
+            const cursor = isPanningTimeline
+              ? 'grabbing'
+              : isOverTimeline(event.clientX)
+                ? 'grab'
+                : '';
+            if (event.currentTarget.style.cursor !== cursor) {
+              event.currentTarget.style.cursor = cursor;
+            }
+          }}
           onMouseUp={stopDragging}
           onMouseLeave={stopDragging}
           style={{
-            overflowX: 'auto',
-            overflowY: 'hidden',
-            cursor: isPanningTimeline ? 'grabbing' : 'grab',
+            position: 'relative',
+            // Moved by dragging, the wheel and the song strip, so no bar for it. Clipped without
+            // becoming a scroll area, so the times can stay at the top of the page.
+            overflowX: 'clip',
             userSelect: 'none',
           }}
         >
-          <Box
-            style={{
-              position: 'relative',
-              display: 'flex',
-              width: contentWidth,
-              minWidth: contentWidth,
-            }}
-          >
-            {audioUrl && (
-              <Box
-                ref={cursorRef}
-                aria-hidden
+          {audioUrl && (
+            // Slides with the rows; the player moves the line within it.
+            <div
+              aria-hidden
+              style={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: LABEL_WIDTH,
+                right: 0,
+                zIndex: 6,
+                overflow: 'clip',
+                pointerEvents: 'none',
+              }}
+            >
+              <TimelineTrack
                 style={{
                   position: 'absolute',
                   top: 0,
                   bottom: 0,
-                  // Centred one pixel in, where the border of the rows puts their objects.
-                  left: 0,
-                  width: 2,
-                  // Above the sticky labels, as the start of the timeline sits right on their edge.
-                  zIndex: 4,
-                  background: 'var(--mantine-color-primary-3)',
-                  boxShadow:
-                    '0 0 3px color-mix(in srgb, var(--mantine-color-primary-4) 40%, transparent)',
-                  pointerEvents: 'none',
-                  willChange: 'transform',
+                  left: -LABEL_WIDTH,
+                  width: contentWidth,
                 }}
-              />
-            )}
-            <Stack
-              gap="xs"
-              style={{ width: contentWidth, minWidth: contentWidth, flex: '0 0 auto' }}
-            >
-              <TimelineAxisRow linePosition="bottom" onSeek={audioUrl ? seek : undefined} />
-
-              {orderedDifficulties.length === 0 && (
-                <Paper p="md" radius="md" withBorder>
-                  <Text size="sm" c="dimmed">
-                    No difficulties available for the selected mode.
-                  </Text>
-                </Paper>
-              )}
-
-              <DndContext
-                sensors={dnd.sensors}
-                collisionDetection={dnd.collisionDetection}
-                autoScroll={dnd.autoScroll}
-                measuring={dnd.measuring}
-                onDragStart={dnd.onDragStart}
-                onDragEnd={dnd.onDragEnd}
-                onDragCancel={dnd.onDragCancel}
               >
-                <SortableContext
-                  items={shownDifficulties.map(getDifficultyKey)}
-                  strategy={verticalListSortingStrategy}
-                >
-                  {shownDifficulties.map((difficulty) => {
-                    const difficultyKey = getDifficultyKey(difficulty);
-                    const isVisible = visibilityByDifficulty[difficultyKey] !== false;
+                <div
+                  ref={cursorRef}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    bottom: 0,
+                    left: 0,
+                    width: 2,
+                    background: 'var(--mantine-color-primary-3)',
+                    boxShadow:
+                      '0 0 3px color-mix(in srgb, var(--mantine-color-primary-4) 40%, transparent)',
+                    willChange: 'transform',
+                  }}
+                />
+              </TimelineTrack>
+            </div>
+          )}
+          <Stack gap="xs">
+            <TimelineAxisRow contentWidth={contentWidth} onSeek={audioUrl ? seek : undefined} />
 
-                    return (
-                      <SortableTimelineDifficultyRow
-                        key={difficultyKey}
-                        difficulty={difficulty}
-                        difficultyKey={difficultyKey}
-                        isVisible={isVisible}
-                        contentWidth={contentWidth}
-                      />
-                    );
-                  })}
-                </SortableContext>
-              </DndContext>
+            {orderedDifficulties.length === 0 && (
+              <Paper p="md" radius="md" withBorder>
+                <Text size="sm" c="dimmed">
+                  No difficulties available for the selected mode.
+                </Text>
+              </Paper>
+            )}
 
-              {orderedDifficulties.length > 0 && (
-                <TimelineAxisRow linePosition="top" onSeek={audioUrl ? seek : undefined} />
-              )}
-            </Stack>
-          </Box>
-        </Box>
-      </Box>
-      {showScrollModeControls && (
-        // Below the timeline, like in the Hitsounds window, so the controls above fit one line.
-        <Group gap="md" wrap="wrap" align="center" pl={LABEL_WIDTH} mt={-6}>
-          <TimelineShortcutHints zoomActive={zoomModeActive} scrollActive={scrollModeActive} />
-        </Group>
-      )}
+            <DndContext
+              sensors={dnd.sensors}
+              collisionDetection={dnd.collisionDetection}
+              autoScroll={dnd.autoScroll}
+              measuring={dnd.measuring}
+              onDragStart={dnd.onDragStart}
+              onDragEnd={dnd.onDragEnd}
+              onDragCancel={dnd.onDragCancel}
+            >
+              <SortableContext
+                items={orderedDifficulties.map(getDifficultyKey)}
+                strategy={verticalListSortingStrategy}
+              >
+                {orderedDifficulties.map((difficulty) => {
+                  const difficultyKey = getDifficultyKey(difficulty);
+                  return (
+                    <SortableTimelineDifficultyRow
+                      key={difficultyKey}
+                      difficulty={difficulty}
+                      difficultyKey={difficultyKey}
+                      isVisible={visibilityByDifficulty[difficultyKey] !== false}
+                      contentWidth={contentWidth}
+                    />
+                  );
+                })}
+              </SortableContext>
+            </DndContext>
+          </Stack>
+        </div>
+      </div>
+
+      <TimelineDock
+        playback={audioUrl ? { isPlaying, isUnavailable, toggle, setVolume } : undefined}
+        strip={
+          <HitsoundSongStrip
+            tone="objects"
+            difficulty={visibleDifficulties[0] ?? orderedDifficulties[0] ?? null}
+            startTimeMs={startTimeMs}
+            endTimeMs={endTimeMs}
+            scrollRef={horizontalRef}
+            readVisibleRange={readVisibleRange}
+            onJump={scrollToTime}
+          />
+        }
+      />
     </Stack>
   );
 }

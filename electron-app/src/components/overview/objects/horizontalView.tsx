@@ -175,6 +175,11 @@ const HorizontalViewContext = createContext<TimelineHorizontalView | null>(null)
 
 export const HorizontalViewProvider = HorizontalViewContext.Provider;
 
+/** The view the timeline slides with, or null outside one. */
+export function useHorizontalView() {
+  return useContext(HorizontalViewContext);
+}
+
 /**
  * A layer that slides with the view. Lay out its content as it would sit in the scrolled content,
  * and put it inside a box that clips it to the visible part.

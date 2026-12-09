@@ -35,7 +35,6 @@ import { DEFAULT_HITSOUND_LAYERS } from '../../hitsoundUtils.ts';
 import { useHorizontalScrollPan } from '../../hooks/useHorizontalScrollPan.ts';
 import { useMeasuredTimelineEdges } from '../../hooks/useMeasuredTimelineEdges.ts';
 import { usePreserveTimelineScrollOnZoom } from '../../hooks/usePreserveTimelineScrollOnZoom.ts';
-import { useTimelineModifierKeys } from '../../hooks/useTimelineModifierKeys.ts';
 import { useTimelinePlayback } from '../../hooks/useTimelinePlayback.ts';
 import { useTimelineScrollTickStep } from '../../hooks/useTimelineScrollTickStep.ts';
 import {
@@ -61,10 +60,8 @@ import {
   getTimelineX,
 } from '../../timelineUtils.ts';
 import { WebAudioSong } from '../../webAudioSong.ts';
-import TimelinePlaybackControls from '../TimelinePlaybackControls.tsx';
+import TimelineDock from '../TimelineDock.tsx';
 import TimelinePlaybackGuard from '../TimelinePlaybackGuard.tsx';
-import TimelineShortcutHints from '../TimelineShortcutHints.tsx';
-import TimelineZoomControls from '../TimelineZoomControls.tsx';
 import type { HitsoundRowComparison } from '../../hitsoundComparison.ts';
 
 const NO_COMPARISON = 'nothing';
@@ -270,7 +267,6 @@ function HitsoundWindowContent({ onClose, audioUrl }: HitsoundWindowProps) {
 
   // Wheel, zoom and playback work as in the Objects timeline.
   const { tickStep } = useTimelineScrollTickStep();
-  const { shiftHeld, ctrlHeld } = useTimelineModifierKeys();
   const roundedEdgeTimes = useMemo(
     () => buildAllRoundedEdgeTimes(orderedDifficulties),
     [orderedDifficulties]
@@ -690,44 +686,27 @@ function HitsoundWindowContent({ onClose, audioUrl }: HitsoundWindowProps) {
             </StickyLabelsProvider>
           </HorizontalViewProvider>
 
-          {/* Everything to move through the song sits together at the bottom: play, the whole
-              song, zoom, and the shortcuts. */}
-          <Stack gap={6}>
-            <Group gap={0} wrap="nowrap" align="center">
-              {/* The song's own controls, next to the whole song, in the name column's width. */}
-              <Box w={LABEL_WIDTH} px="xs" style={{ flexShrink: 0 }}>
-                {audioUrl ? (
-                  <TimelinePlaybackControls
-                    isPlaying={isPlaying}
-                    isUnavailable={isUnavailable}
-                    toggle={toggle}
-                    setVolume={setVolume}
-                    sliderWidth={64}
-                    extra={
-                      <Tooltip label={hitsoundsMuted ? 'Play the hitsounds' : 'Mute the hitsounds'}>
-                        <ActionIcon
-                          variant={hitsoundsMuted ? 'default' : 'subtle'}
-                          color="gray"
-                          aria-label="Play the hitsounds"
-                          aria-pressed={!hitsoundsMuted}
-                          onClick={() =>
-                            setSettings((prev) => ({
-                              ...prev,
-                              timelineHitsoundsMuted: !prev.timelineHitsoundsMuted,
-                            }))
-                          }
-                        >
-                          {hitsoundsMuted ? <IconBellOff size={16} /> : <IconBell size={16} />}
-                        </ActionIcon>
-                      </Tooltip>
-                    }
-                  />
-                ) : (
-                  <Text size="xs" c="dimmed">
-                    Whole song
-                  </Text>
-                )}
-              </Box>
+          <TimelineDock
+            playback={audioUrl ? { isPlaying, isUnavailable, toggle, setVolume } : undefined}
+            playbackExtra={
+              <Tooltip label={hitsoundsMuted ? 'Play the hitsounds' : 'Mute the hitsounds'}>
+                <ActionIcon
+                  variant={hitsoundsMuted ? 'default' : 'subtle'}
+                  color="gray"
+                  aria-label="Play the hitsounds"
+                  aria-pressed={!hitsoundsMuted}
+                  onClick={() =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      timelineHitsoundsMuted: !prev.timelineHitsoundsMuted,
+                    }))
+                  }
+                >
+                  {hitsoundsMuted ? <IconBellOff size={16} /> : <IconBell size={16} />}
+                </ActionIcon>
+              </Tooltip>
+            }
+            strip={
               <HitsoundSongStrip
                 difficulty={focusDifficulty}
                 comparisons={comparisons}
@@ -737,22 +716,13 @@ function HitsoundWindowContent({ onClose, audioUrl }: HitsoundWindowProps) {
                 readVisibleRange={readVisibleRange}
                 onJump={(timeMs) => scrollToTime(timeMs)}
               />
-              <Box pl="md" style={{ flexShrink: 0 }}>
-                <TimelineZoomControls sliderWidth={140} />
-              </Box>
-            </Group>
-            <Group gap="md" wrap="wrap" align="center" pl={LABEL_WIDTH}>
-              <Text size="xs" c="dimmed">
-                {canCompare
-                  ? 'Click a hit to see what each difficulty plays there'
-                  : 'Click a hit to see what it plays'}
-              </Text>
-              <TimelineShortcutHints
-                zoomActive={ctrlHeld && !shiftHeld}
-                scrollActive={shiftHeld && !ctrlHeld}
-              />
-            </Group>
-          </Stack>
+            }
+            hint={
+              canCompare
+                ? 'Click a hit to see what each difficulty plays there'
+                : 'Click a hit to see what it plays'
+            }
+          />
         </Stack>
       </Paper>
     </Box>,

@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { HITSOUND_WINDOW_COLORS as COLORS } from './hitsoundWindowLayout.ts';
+import { getModeAccentColor, normalizeMode } from '../../../../../utils/gameMode';
 import { getSamplesetColor } from '../../../../../utils/samplesets.ts';
 import { getDifficultyHitsounds, type HitsoundRowComparison } from '../../hitsoundComparison.ts';
 import { findSnapSectionAt, getHitsoundSnapSections } from '../../hitsoundSnap.ts';
@@ -17,15 +18,22 @@ import type { HorizontalScroller } from '../../horizontalView.tsx';
 
 const BIN_COUNT = 160;
 const STRIP_HEIGHT = 34;
+const BREAK_MARK_COLOR = 'var(--mantine-color-yellow-4)';
+const EMPTY_COMPARISONS: HitsoundRowComparison[] = [];
+const NO_PERIODS: { startTimeMs: number; endTimeMs: number }[] = [];
 
 /**
  * The whole song in one strip: a bar per stretch, as tall as it is busy and coloured by its
  * sampleset (brighter in kiai), blue dots where a difficulty sounds different and pink where the
  * difficulty in focus has no additions. The frame is the part shown above; click or drag to move it.
+ *
+ * As `tone="objects"` (the Objects timeline) the bars count objects instead, in the mode's colour,
+ * and the marks on top are the breaks.
  */
 function HitsoundSongStrip({
   difficulty,
-  comparisons,
+  comparisons = EMPTY_COMPARISONS,
+  tone = 'hitsounds',
   startTimeMs,
   endTimeMs,
   scrollRef,
@@ -33,7 +41,8 @@ function HitsoundSongStrip({
   onJump,
 }: {
   difficulty: ObjectsOverviewDifficulty | null;
-  comparisons: HitsoundRowComparison[];
+  comparisons?: HitsoundRowComparison[];
+  tone?: 'hitsounds' | 'objects';
   startTimeMs: number;
   endTimeMs: number;
   /** The timeline above, whose moving moves the frame. */
@@ -51,25 +60,38 @@ function HitsoundSongStrip({
     }
     const binMs = durationMs / BIN_COUNT;
     const counts = new Array<number>(BIN_COUNT).fill(0);
-    for (const moment of getDifficultyHitsounds(difficulty).moments) {
-      const index = Math.floor((moment.timeMs - startTimeMs) / binMs);
+    const add = (timeMs: number, amount: number) => {
+      const index = Math.floor((timeMs - startTimeMs) / binMs);
       if (index >= 0 && index < BIN_COUNT) {
-        counts[index] += 1 + (moment.hitsound?.additions.length ?? 0);
+        counts[index] += amount;
+      }
+    };
+    if (tone === 'objects') {
+      for (const object of difficulty.timelineObjects) {
+        add(object.startTimeMs, 1);
+      }
+    } else {
+      for (const moment of getDifficultyHitsounds(difficulty).moments) {
+        add(moment.timeMs, 1 + (moment.hitsound?.additions.length ?? 0));
       }
     }
     const max = Math.max(1, ...counts);
     const sections = getHitsoundSnapSections(difficulty);
+    const modeColor = getModeAccentColor(normalizeMode(difficulty.mode));
     return counts.map((count, index) => {
       const section = findSnapSectionAt(sections, startTimeMs + (index + 0.5) * binMs);
       return {
         index,
         count,
         level: count / max,
-        color: getSamplesetColor(section?.sampleset),
+        color: tone === 'objects' ? modeColor : getSamplesetColor(section?.sampleset),
         kiai: section?.kiai ?? false,
       };
     });
-  }, [difficulty, durationMs, startTimeMs]);
+  }, [difficulty, durationMs, startTimeMs, tone]);
+  const topMarks =
+    (tone === 'objects' ? difficulty?.breakPeriods : difficulty?.hitsoundGapPeriods) ?? NO_PERIODS;
+  const topMarkColor = tone === 'objects' ? BREAK_MARK_COLOR : NO_ADDITIONS_COLOR;
 
   const differenceBins = useMemo(() => {
     const binMs = durationMs / BIN_COUNT;
@@ -105,7 +127,7 @@ function HitsoundSongStrip({
             />
           )
         )}
-        {(difficulty?.hitsoundGapPeriods ?? []).map((gap) => (
+        {topMarks.map((gap) => (
           <div
             key={gap.startTimeMs}
             style={{
@@ -115,7 +137,7 @@ function HitsoundSongStrip({
               top: 0,
               height: 3,
               borderRadius: 2,
-              background: NO_ADDITIONS_COLOR,
+              background: topMarkColor,
               opacity: 0.7,
             }}
           />
@@ -136,7 +158,7 @@ function HitsoundSongStrip({
         ))}
       </>
     );
-  }, [bins, difficulty, differenceBins, durationMs, startTimeMs]);
+  }, [bins, differenceBins, durationMs, startTimeMs, topMarkColor, topMarks]);
 
   // Moved by hand on every scroll: it follows the song each frame, which as state would re-render.
   useLayoutEffect(() => {
