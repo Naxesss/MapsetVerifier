@@ -96,7 +96,13 @@ function AudioOverview() {
               )}
             </FileCard>
 
-            {folder && <Spectrogram folder={folder} songFolder={settings.songFolder ?? ''} />}
+            {folder && (
+              <Spectrogram
+                folder={folder}
+                songFolder={settings.songFolder ?? ''}
+                bitrateKbps={bitrate?.averageBitrate}
+              />
+            )}
 
             {settings.showAdvancedAudioAnalysis && (
               <>
