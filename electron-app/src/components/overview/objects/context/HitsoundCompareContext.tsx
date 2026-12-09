@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { isEscapeForPopup } from '../components/hitsounds/hitsoundWindowLayout.ts';
 import {
   compareDifficultyHitsounds,
   getDifficultyHitsounds,
@@ -26,16 +27,19 @@ export type HitsoundCompareValue = {
   compareKey: string | null;
   setCompareKey: (key: string | null) => void;
   referenceDifficulty: ObjectsOverviewDifficulty | null;
-  /** The difficulty shown at full size. */
+  /** The difficulty shown at full size: the compared one, or the last picked when none is. */
   focusKey: string | null;
-  setFocusKey: (key: string) => void;
-  onlyDifferences: boolean;
-  setOnlyDifferences: (value: boolean) => void;
+  /** Compares the others with this difficulty, which shows at full size. */
+  selectDifficulty: (key: string) => void;
   getRowKind: (key: string) => HitsoundRowKind;
   toggleExpanded: (key: string) => void;
   /** Null for the compared difficulty itself, and for every row when nothing is compared. */
   getComparison: (key: string) => HitsoundRowComparison | null;
-  isRowShown: (key: string) => boolean;
+  /**
+   * Where the difficulty in focus sounds different from the compared one, in order. With the
+   * compared difficulty itself in focus, where any other difficulty differs from it.
+   */
+  differenceTimes: number[];
   selectedMomentMs: number | null;
   setSelectedMomentMs: (timeMs: number | null) => void;
 };
@@ -77,7 +81,6 @@ export function useHitsoundCompareState(
   // Undefined until picked, so the defaults follow the difficulties that are shown.
   const [compareChoice, setCompareChoice] = useState<string | null | undefined>(undefined);
   const [focusChoice, setFocusChoice] = useState<string | undefined>(undefined);
-  const [onlyDifferences, setOnlyDifferences] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [selectedMomentMs, setSelectedMomentMs] = useState<number | null>(null);
 
@@ -87,7 +90,8 @@ export function useHitsoundCompareState(
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      // An open dropdown or dialog takes Esc first.
+      if (event.key === 'Escape' && !isEscapeForPopup(event.target)) {
         event.stopPropagation();
         setSelectedMomentMs(null);
       }
@@ -105,9 +109,10 @@ export function useHitsoundCompareState(
         ? pickDefaultReference(difficulties)
         : compareChoice;
   const focusKey =
-    focusChoice !== undefined && keys.has(focusChoice)
+    compareKey ??
+    (focusChoice !== undefined && keys.has(focusChoice)
       ? focusChoice
-      : (compareKey ?? pickDefaultReference(difficulties));
+      : pickDefaultReference(difficulties));
   const referenceDifficulty = useMemo(
     () => difficulties.find((difficulty) => getDifficultyKey(difficulty) === compareKey) ?? null,
     [compareKey, difficulties]
@@ -126,11 +131,7 @@ export function useHitsoundCompareState(
       }
       result.set(
         getDifficultyKey(difficulty),
-        compareDifficultyHitsounds(
-          getDifficultyHitsounds(difficulty),
-          reference,
-          difficulty.hitsoundGapPeriods ?? []
-        )
+        compareDifficultyHitsounds(getDifficultyHitsounds(difficulty), reference)
       );
     }
     return result;
@@ -148,32 +149,43 @@ export function useHitsoundCompareState(
 
   const setCompareKey = useCallback(
     (key: string | null) => {
-      // The focus follows the comparison while they are the same difficulty.
-      if (focusKey === compareKey && key !== null) {
-        setFocusChoice(key);
+      // Comparing nothing keeps the same difficulty at full size.
+      const nextFocus = key ?? focusKey;
+      if (nextFocus !== null) {
+        setFocusChoice(nextFocus);
       }
       setCompareChoice(key);
+      if (key !== null) {
+        setExpanded((current) => ({ ...current, [key]: false }));
+      }
     },
-    [compareKey, focusKey]
+    [focusKey]
   );
 
-  const setFocusKey = useCallback((key: string) => {
-    setFocusChoice(key);
-    setExpanded((current) => ({ ...current, [key]: false }));
-  }, []);
+  const selectDifficulty = useCallback(
+    (key: string) => {
+      if (difficulties.length < 2) {
+        // A difficulty alone in its mode has nothing to compare, but still shows at full size.
+        setFocusChoice(key);
+        return;
+      }
+      setCompareKey(key);
+    },
+    [difficulties.length, setCompareKey]
+  );
 
   const getComparison = useCallback((key: string) => comparisons.get(key) ?? null, [comparisons]);
 
-  const isRowShown = useCallback(
-    (key: string) => {
-      if (!onlyDifferences || key === compareKey || key === focusKey) {
-        return true;
-      }
-      const comparison = comparisons.get(key);
-      return !comparison || comparison.differenceTimes.length + comparison.extraTimes.length > 0;
-    },
-    [compareKey, comparisons, focusKey, onlyDifferences]
-  );
+  const differenceTimes = useMemo(() => {
+    const focused = focusKey ? comparisons.get(focusKey) : undefined;
+    const sources = focused ? [focused] : focusKey === compareKey ? [...comparisons.values()] : [];
+    const times = new Set<number>();
+    for (const comparison of sources) {
+      for (const timeMs of comparison.differenceTimes) times.add(timeMs);
+      for (const timeMs of comparison.extraTimes) times.add(timeMs);
+    }
+    return [...times].sort((left, right) => left - right);
+  }, [compareKey, comparisons, focusKey]);
 
   return useMemo(
     () =>
@@ -183,29 +195,26 @@ export function useHitsoundCompareState(
             setCompareKey,
             referenceDifficulty,
             focusKey,
-            setFocusKey,
-            onlyDifferences,
-            setOnlyDifferences,
+            selectDifficulty,
             getRowKind,
             toggleExpanded,
             getComparison,
-            isRowShown,
+            differenceTimes,
             selectedMomentMs,
             setSelectedMomentMs,
           }
         : null,
     [
       compareKey,
+      differenceTimes,
       enabled,
       focusKey,
       getComparison,
       getRowKind,
-      isRowShown,
-      onlyDifferences,
       referenceDifficulty,
       selectedMomentMs,
       setCompareKey,
-      setFocusKey,
+      selectDifficulty,
       toggleExpanded,
     ]
   );

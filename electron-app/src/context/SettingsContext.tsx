@@ -67,6 +67,8 @@ export type Settings = {
   /** Volume of the song played along the Objects timeline, in percent. */
   timelineAudioVolume: number;
   timelineAudioPlayback: boolean;
+  /** Whether the Hitsounds window plays the song without its hitsounds. */
+  timelineHitsoundsMuted: boolean;
   /** How many timing ticks Shift + scroll moves along the Objects timeline. */
   timelineScrollTickStep: TimelineScrollTickStep;
   /** When enabled, switching mapsets navigates to the checks tab. */
@@ -120,6 +122,7 @@ const defaultSettings: Settings = {
   timelineThemeVariant: 'default',
   timelineAudioVolume: 25,
   timelineAudioPlayback: true,
+  timelineHitsoundsMuted: false,
   timelineScrollTickStep: 8,
   goToChecksOnMapsetSwitch: true,
   showCheckRunDelta: true,
@@ -205,6 +208,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
           ? loaded.bookmarkedFolders
           : defaultSettings.bookmarkedFolders,
         beatmapViewMode,
+        timelineHitsoundsMuted: loaded?.timelineHitsoundsMuted === true,
         beatmapLookupMode: loaded?.beatmapLookupMode === 'lazer' ? 'lazer' : 'stable',
         timestampOpenTarget: parseTimestampOpenTarget(loaded?.timestampOpenTarget),
         timestampOpenStablePath:

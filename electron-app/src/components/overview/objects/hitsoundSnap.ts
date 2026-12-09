@@ -27,19 +27,26 @@ export type HitsoundSnapSection = {
 const DIVISOR_ORDER = [4, 3, 6, 8, 12, 16] as const;
 const SNAP_TOLERANCE_MS = 2;
 
-function fitsDivisor(edgeTimes: number[], segment: ObjectsTimingSegment, divisor: number) {
+function isOnDivisor(timeMs: number, segment: ObjectsTimingSegment, divisor: number) {
   const step = segment.msPerBeat / divisor;
-  return edgeTimes.every((timeMs) => {
-    const ticks = (timeMs - segment.offsetMs) / step;
-    return Math.abs(ticks - Math.round(ticks)) * step <= SNAP_TOLERANCE_MS;
-  });
+  const ticks = (timeMs - segment.offsetMs) / step;
+  return Math.abs(ticks - Math.round(ticks)) * step <= SNAP_TOLERANCE_MS;
 }
 
 function pickDivisor(edgeTimes: number[], segment: ObjectsTimingSegment, fallback: number) {
-  if (edgeTimes.length === 0) {
+  // A hit that sits on no snap at all says nothing about the section's grid, so one unsnapped
+  // hit does not throw the whole section onto another grid.
+  const snapped = edgeTimes.filter((timeMs) =>
+    DIVISOR_ORDER.some((divisor) => isOnDivisor(timeMs, segment, divisor))
+  );
+  if (snapped.length === 0) {
     return fallback;
   }
-  return DIVISOR_ORDER.find((divisor) => fitsDivisor(edgeTimes, segment, divisor)) ?? 4;
+  return (
+    DIVISOR_ORDER.find((divisor) =>
+      snapped.every((timeMs) => isOnDivisor(timeMs, segment, divisor))
+    ) ?? fallback
+  );
 }
 
 /** The sound sections from the API, or one per red line for an older API. */
@@ -77,7 +84,9 @@ export function getHitsoundSnapSections(
 
   const result: HitsoundSnapSection[] = [];
   if (segments.length > 0) {
-    const sounds = getSoundSections(difficulty);
+    const sounds = [...getSoundSections(difficulty)].sort(
+      (left, right) => left.startTimeMs - right.startTimeMs
+    );
     // Before the first red line the game uses the first one, and so does the grid.
     const boundaries = new Set<number>();
     for (const sound of sounds) {
@@ -93,17 +102,25 @@ export function getHitsoundSnapSections(
     );
 
     let previousDivisor = 4;
+    // The starts go up, so the red line and sound section in force only ever move forward.
+    let segmentIndex = 0;
+    let soundIndex = 0;
     starts.forEach((startMs, index) => {
+      while (
+        segmentIndex + 1 < segments.length &&
+        segments[segmentIndex + 1].startTimeMs <= startMs + 1
+      ) {
+        segmentIndex++;
+      }
+      while (soundIndex + 1 < sounds.length && sounds[soundIndex + 1].startTimeMs <= startMs + 1) {
+        soundIndex++;
+      }
       const stopMs = index + 1 < starts.length ? starts[index + 1] : endMs;
       if (stopMs <= startMs) {
         return;
       }
-      const segment =
-        [...segments].reverse().find((candidate) => candidate.startTimeMs <= startMs + 1) ??
-        segments[0];
-      const sound =
-        [...sounds].reverse().find((candidate) => candidate.startTimeMs <= startMs + 1) ??
-        sounds[0];
+      const segment = segments[segmentIndex];
+      const sound = sounds[soundIndex];
       const from = findLowerBoundIndex(edgeTimes, startMs - SNAP_TOLERANCE_MS, (time) => time);
       const to = findLowerBoundIndex(edgeTimes, stopMs - SNAP_TOLERANCE_MS, (time) => time);
       const divisor = pickDivisor(edgeTimes.slice(from, to), segment, previousDivisor);

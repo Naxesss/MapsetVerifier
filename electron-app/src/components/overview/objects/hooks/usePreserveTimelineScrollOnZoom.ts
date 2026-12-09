@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { getScrollLeftForTimestamp, getTimestampAtPlayhead } from '../timelineUtils.ts';
+import type { HorizontalScroller } from '../horizontalView.tsx';
 
 type UsePreserveTimelineScrollOnZoomOptions = {
-  scrollRef: RefObject<HTMLDivElement | null>;
+  scrollRef: RefObject<HorizontalScroller | null>;
   timelineWidth: number;
   startTimeMs: number;
   endTimeMs: number;

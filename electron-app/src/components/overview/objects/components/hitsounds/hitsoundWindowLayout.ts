@@ -17,3 +17,13 @@ export const HITSOUND_WINDOW_COLORS = {
   text: '#c5cad3',
   file: '#a3adbd',
 } as const;
+
+/** Whether Esc belongs to an open dropdown or dialog, which should close before anything else. */
+export function isEscapeForPopup(target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    !!target.closest(
+      '[role="dialog"], [role="listbox"], [aria-expanded="true"], [data-expanded="true"]'
+    )
+  );
+}

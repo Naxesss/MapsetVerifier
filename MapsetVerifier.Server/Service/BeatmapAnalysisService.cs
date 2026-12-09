@@ -577,7 +577,9 @@ public static class BeatmapAnalysisService
                 minTimes.Add(beatmap.TimingLines.Min(timingLine => timingLine.Offset));
         }
 
-        return minTimes.Count == 0 ? 0 : minTimes.Min() - TimelineMarginMs;
+        // Starts with the song, as nothing plays before it. Only a difficulty with something before
+        // that (a timing line with a negative offset) starts it earlier, right at that point.
+        return minTimes.Count == 0 ? 0 : Math.Min(0, minTimes.Min());
     }
 
     private static double GetTimelineEndTime(BeatmapSet beatmapSet)

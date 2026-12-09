@@ -6,11 +6,7 @@ import {
 } from './hitsoundUtils.ts';
 import { findLowerBoundIndex } from './timelineUtils.ts';
 import { getSamplesetLetter } from '../../../utils/samplesets.ts';
-import type {
-  ObjectsHitsoundGapPeriod,
-  ObjectsOverviewDifficulty,
-  ObjectsTimelineObject,
-} from '../../../Types';
+import type { ObjectsOverviewDifficulty, ObjectsTimelineObject } from '../../../Types';
 
 /** Two edges this close together are the same moment, as in the rest of the hitsound view. */
 const SAME_MOMENT_TOLERANCE_MS = 2;
@@ -176,44 +172,14 @@ export const EMPTY_ROW_COMPARISON: HitsoundRowComparison = {
 /** At least this many hits have to line up before a stretch is folded into a "same" area. */
 const MIN_MATCHING_HITS_PER_BAND = 2;
 
-function subtractPeriods(
-  bands: SameHitsoundBand[],
-  periods: ObjectsHitsoundGapPeriod[]
-): SameHitsoundBand[] {
-  let result = bands;
-  for (const period of periods) {
-    if (period.endTimeMs <= period.startTimeMs) {
-      continue;
-    }
-
-    const next: SameHitsoundBand[] = [];
-    for (const band of result) {
-      if (period.endTimeMs <= band.startTimeMs || period.startTimeMs >= band.endTimeMs) {
-        next.push(band);
-        continue;
-      }
-      if (period.startTimeMs > band.startTimeMs) {
-        next.push({ ...band, endTimeMs: period.startTimeMs, endsAtBreak: false });
-      }
-      if (period.endTimeMs < band.endTimeMs) {
-        next.push({ ...band, startTimeMs: period.endTimeMs, startsAtBreak: false });
-      }
-    }
-    result = next;
-  }
-  return result;
-}
-
 /**
  * Compares one difficulty with another, moment by moment. Between two breaks (a hit that sounds
  * different, or an extra hit with additions that could not have been copied), a stretch where at
- * least two hits line up and all of them sound the same becomes one "same" area. Parts without
- * additions keep their own area, so they are cut out.
+ * least two hits line up and all of them sound the same becomes one "same" area.
  */
 export function compareDifficultyHitsounds(
   row: DifficultyHitsounds,
-  reference: DifficultyHitsounds,
-  gapPeriods: ObjectsHitsoundGapPeriod[]
+  reference: DifficultyHitsounds
 ): HitsoundRowComparison {
   const differenceTimes: number[] = [];
   const extraTimes: number[] = [];
@@ -274,7 +240,7 @@ export function compareDifficultyHitsounds(
   });
   closeSegment(null);
 
-  return { differenceTimes, extraTimes, sameBands: subtractPeriods(bands, gapPeriods) };
+  return { differenceTimes, extraTimes, sameBands: bands };
 }
 
 /** The closest edge to a time in any of the given difficulties, within the tolerance. */

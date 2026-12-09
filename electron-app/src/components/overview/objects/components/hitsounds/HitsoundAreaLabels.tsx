@@ -1,4 +1,3 @@
-import { Box } from '@mantine/core';
 import { memo } from 'react';
 import { LABEL_WIDTH } from '../../constants.ts';
 import {
@@ -6,6 +5,7 @@ import {
   useTimelineScale,
   useTimelineViewport,
 } from '../../context/ObjectsTimelineContext.tsx';
+import { StickyText } from '../../stickyLabels.tsx';
 import {
   getHitsoundAreaLabels,
   NO_ADDITIONS_TEXT,
@@ -49,7 +49,7 @@ function HitsoundAreaLabels({
   return (
     <>
       {labels.map((label) => (
-        <Box
+        <div
           key={label.key}
           aria-hidden
           style={{
@@ -67,11 +67,10 @@ function HitsoundAreaLabels({
             pointerEvents: 'none',
           }}
         >
-          <Box
-            component="span"
+          <StickyText
+            stickLeft={LABEL_WIDTH + 8}
+            placement={`${label.left}:${label.width}`}
             style={{
-              position: 'sticky',
-              left: LABEL_WIDTH + 8,
               fontSize: 10,
               fontWeight: 600,
               lineHeight: 1,
@@ -80,8 +79,8 @@ function HitsoundAreaLabels({
             }}
           >
             {label.text}
-          </Box>
-        </Box>
+          </StickyText>
+        </div>
       ))}
     </>
   );

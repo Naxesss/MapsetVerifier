@@ -82,8 +82,8 @@ const SLIDER_CONNECTOR_COLOR = '#424D61';
 const SPINNER_COLOR = 'rgba(226, 232, 240, 0.55)';
 export const CHIP_TEXT_COLOR = '#161D28';
 export const DIFFERENCE_COLOR = '#99ccff';
-export const SAME_AREA_FILL = '#1E2836';
-export const SAME_AREA_BORDER = 'rgba(163, 173, 189, 0.28)';
+export const SAME_AREA_FILL = 'rgba(163, 173, 189, 0.06)';
+export const SAME_AREA_BORDER = 'rgba(163, 173, 189, 0.4)';
 export const SAME_AREA_TEXT = '#8695ab';
 export const NO_ADDITIONS_COLOR = '#f06595';
 export const NO_ADDITIONS_TEXT = '#f7a8c4';
@@ -103,6 +103,8 @@ export type DrawHitsoundLanesOptions = {
   comparison: HitsoundRowComparison | null;
   referenceName: string | null;
   layers: HitsoundLayerVisibility;
+  /** Whether the game plays slider slides and whistles; catch plays only the ticks. */
+  hasSliderSlides: boolean;
   startTimeMs: number;
   durationMs: number;
   width: number;
@@ -112,7 +114,7 @@ export type DrawHitsoundLanesOptions = {
 };
 
 function roundedRect(
-  ctx: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   x: number,
   y: number,
   width: number,
@@ -139,6 +141,7 @@ export function drawHitsoundLanes(
     gapPeriods,
     comparison,
     layers,
+    hasSliderSlides,
     startTimeMs,
     durationMs,
     width,
@@ -164,12 +167,19 @@ export function drawHitsoundLanes(
   );
   const laneMid = (lane: HitsoundLane) => laneY[lane] + chipHeight / 2;
   const bodyHeight = kind === 'lanes' ? 4 : 3;
+  // A folded row next to the compared one only shows where it differs: its "same" stretches
+  // cover everything under them, and nothing else (lanes, bodies, empty areas) is drawn.
+  const foldedComparison = kind === 'line' ? comparison : null;
 
   ctx.save();
 
+  if (foldedComparison) {
+    drawSameAreas(ctx, layout, foldedComparison, toX, visibleStartX, visibleEndX, background);
+  }
+
   // Whistle and clap lanes get a faint stripe, so the lanes read as rows without labels.
   ctx.fillStyle = LANE_STRIPE_COLOR;
-  for (const lane of ['W', 'C'] as const) {
+  for (const lane of foldedComparison ? [] : (['W', 'C'] as const)) {
     const gap = kind === 'lanes' ? 4 : 1;
     ctx.fillRect(
       visibleStartX,
@@ -179,7 +189,7 @@ export function drawHitsoundLanes(
     );
   }
 
-  if (layers.gaps) {
+  if (layers.gaps && !foldedComparison) {
     drawNoAdditionsAreas(ctx, kind, gapPeriods, toX, visibleStartX, visibleEndX);
   }
 
@@ -189,7 +199,7 @@ export function drawHitsoundLanes(
     windowStartMs - maxObjectDurationMs,
     (object) => object.startTimeMs
   );
-  for (let index = objectsStart; index < sortedObjects.length; index += 1) {
+  for (let index = objectsStart; !foldedComparison && index < sortedObjects.length; index += 1) {
     const object = sortedObjects[index];
     if (object.startTimeMs > windowEndMs) {
       break;
@@ -218,13 +228,13 @@ export function drawHitsoundLanes(
     }
 
     const bodySample = hitsounds.cache.bodySampleByObject.get(object);
-    if (layers.body && bodySample) {
+    if (layers.body && hasSliderSlides && bodySample) {
       ctx.fillStyle = withAlpha(getSamplesetColor(bodySample.sampleset), BODY_ALPHA);
       roundedRect(ctx, startX, laneMid('body') - bodyHeight / 2, endX - startX, bodyHeight, 2);
       ctx.fill();
     }
     const whistleSampleset = hitsounds.sliderWhistleSampleset.get(object);
-    if (layers.body && whistleSampleset) {
+    if (layers.body && hasSliderSlides && whistleSampleset) {
       ctx.fillStyle = getSamplesetColor(whistleSampleset);
       roundedRect(ctx, startX, laneMid('W') - bodyHeight / 2, endX - startX, bodyHeight, 2);
       ctx.fill();
@@ -296,7 +306,13 @@ export function drawHitsoundLanes(
     }
   }
 
+  const isHidden = foldedComparison
+    ? createSameBandLookup(foldedComparison.sameBands)
+    : () => false;
   for (let index = momentsStart; index < momentsEnd; index += 1) {
+    if (isHidden(moments[index].timeMs)) {
+      continue;
+    }
     drawMomentChips(
       ctx,
       layout,
@@ -305,10 +321,6 @@ export function drawHitsoundLanes(
       chipWidthAt(index),
       background
     );
-  }
-
-  if (comparison && kind === 'line') {
-    drawSameAreas(ctx, layout, comparison, toX, visibleStartX, visibleEndX);
   }
 
   ctx.restore();
@@ -335,25 +347,86 @@ function drawMomentChips(
   const withLetter = layout.withLetters && chipWidth >= 9;
   const fontSize = chipWidth >= 12 ? 9 : 7;
   const radius = layout.withLetters ? 3 : 1;
+  const left = Math.round(x - chipWidth / 2);
 
   for (const chip of chips) {
-    const left = x - chipWidth / 2;
-    const top = laneY[chip.lane];
-    roundedRect(ctx, left - 1, top - 1, chipWidth + 2, chipHeight + 2, radius + 1);
-    ctx.fillStyle = background;
-    ctx.fill();
-    roundedRect(ctx, left, top, chipWidth, chipHeight, radius);
-    ctx.fillStyle = chip.sampleset ? getSamplesetColor(chip.sampleset) : withAlpha('#ffffff', 0.35);
-    ctx.fill();
+    const sprite = getChipSprite(
+      chipWidth,
+      chipHeight,
+      radius,
+      chip.sampleset ? getSamplesetColor(chip.sampleset) : withAlpha('#ffffff', 0.35),
+      withLetter && chip.sampleset ? getSamplesetLetter(chip.sampleset) : '',
+      fontSize,
+      background
+    );
+    ctx.drawImage(sprite, left - CHIP_OUTLINE_PX, laneY[chip.lane] - CHIP_OUTLINE_PX);
+  }
+}
 
-    if (withLetter && chip.sampleset) {
-      ctx.font = `800 ${fontSize}px ${getCanvasFontFamily()}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = CHIP_TEXT_COLOR;
-      ctx.fillText(getSamplesetLetter(chip.sampleset), x, top + chipHeight / 2 + 0.5);
+/** The ring of background colour around a chip, so chips that touch stay apart. */
+const CHIP_OUTLINE_PX = 1;
+const MAX_CHIP_SPRITES = 400;
+const chipSprites = new Map<string, CanvasImageSource>();
+
+/**
+ * A chip drawn once and stamped wherever it is needed: drawing every chip's shapes and letter
+ * again took most of the time a zoom step spends redrawing the rows.
+ */
+function getChipSprite(
+  chipWidth: number,
+  chipHeight: number,
+  radius: number,
+  fill: string,
+  letter: string,
+  fontSize: number,
+  background: string
+) {
+  // A letter drawn before the font has loaded would stay in the fallback font.
+  const fontsReady = typeof document === 'undefined' || document.fonts?.status !== 'loading';
+  const key = `${chipWidth}|${chipHeight}|${radius}|${fill}|${letter}|${fontSize}|${background}|${fontsReady}`;
+  const cached = chipSprites.get(key);
+  if (cached) {
+    return cached;
+  }
+
+  // Made into an ImageBitmap, which the graphics card keeps: stamping from a small canvas sent
+  // its pixels over again for every chip.
+  const sprite = new OffscreenCanvas(
+    chipWidth + CHIP_OUTLINE_PX * 2,
+    chipHeight + CHIP_OUTLINE_PX * 2
+  );
+  const spriteCtx = sprite.getContext('2d');
+  if (spriteCtx) {
+    roundedRect(spriteCtx, 0, 0, sprite.width, sprite.height, radius + 1);
+    spriteCtx.fillStyle = background;
+    spriteCtx.fill();
+    roundedRect(spriteCtx, CHIP_OUTLINE_PX, CHIP_OUTLINE_PX, chipWidth, chipHeight, radius);
+    spriteCtx.fillStyle = fill;
+    spriteCtx.fill();
+    if (letter) {
+      spriteCtx.font = `800 ${fontSize}px ${getCanvasFontFamily()}`;
+      spriteCtx.textAlign = 'center';
+      spriteCtx.textBaseline = 'middle';
+      spriteCtx.fillStyle = CHIP_TEXT_COLOR;
+      spriteCtx.fillText(
+        letter,
+        CHIP_OUTLINE_PX + chipWidth / 2,
+        CHIP_OUTLINE_PX + chipHeight / 2 + 0.5
+      );
     }
   }
+
+  if (chipSprites.size >= MAX_CHIP_SPRITES) {
+    for (const old of chipSprites.values()) {
+      if (old instanceof ImageBitmap) {
+        old.close();
+      }
+    }
+    chipSprites.clear();
+  }
+  const bitmap = sprite.transferToImageBitmap();
+  chipSprites.set(key, bitmap);
+  return bitmap;
 }
 
 /** Top and bottom of a "no additions" area: over the addition lanes only, as the hits still play. */
@@ -407,30 +480,68 @@ function drawNoAdditionsAreas(
   }
 }
 
+/** Whether a hit lies inside a "same" stretch (moments come in order, so the lookup walks along). */
+function createSameBandLookup(bands: SameHitsoundBand[]) {
+  let bandIndex = 0;
+  return (timeMs: number) => {
+    while (bandIndex < bands.length && bands[bandIndex].endTimeMs < timeMs) {
+      bandIndex += 1;
+    }
+    const band = bands[bandIndex];
+    if (!band || timeMs < band.startTimeMs) {
+      return false;
+    }
+    // A hit that differs ends the stretch and stays in sight; the others are covered.
+    if (timeMs === band.startTimeMs) {
+      return !band.startsAtBreak;
+    }
+    if (timeMs === band.endTimeMs) {
+      return !band.endsAtBreak;
+    }
+    return true;
+  };
+}
+
+/** Inset of a "same" block from the row's top and bottom, as a break's in the Objects timeline. */
+const SAME_BLOCK_INSET_PX = 4;
+
+/**
+ * The stretches that sound the same as the compared difficulty, drawn like a break: a faint
+ * block with a dashed outline. The whole height under it is cleared first, so the grid and
+ * anything else there stays out of sight.
+ */
 function drawSameAreas(
   ctx: CanvasRenderingContext2D,
   layout: HitsoundLaneLayout,
   comparison: HitsoundRowComparison,
   toX: (timeMs: number) => number,
   visibleStartX: number,
-  visibleEndX: number
+  visibleEndX: number,
+  background: string
 ) {
-  const height = layout.areaBottom - layout.areaTop;
-
+  const rowHeight = HITSOUND_ROW_HEIGHTS.line;
+  const blockHeight = rowHeight - SAME_BLOCK_INSET_PX * 2;
   ctx.lineWidth = 1;
+  ctx.setLineDash([5, 4]);
   for (const band of comparison.sameBands) {
     const { startX, endX } = getSameAreaX(layout, band, toX);
-    const bandWidth = endX - startX;
-    if (bandWidth < 24 || endX < visibleStartX || startX > visibleEndX) {
+    const width = endX - startX;
+    if (width <= 0 || endX < visibleStartX || startX > visibleEndX) {
       continue;
     }
-
-    roundedRect(ctx, startX, layout.areaTop, bandWidth, height, 4);
+    ctx.fillStyle = background;
+    ctx.fillRect(startX, 0, width, rowHeight);
     ctx.fillStyle = SAME_AREA_FILL;
-    ctx.fill();
+    ctx.fillRect(startX, SAME_BLOCK_INSET_PX, width, blockHeight);
     ctx.strokeStyle = SAME_AREA_BORDER;
-    ctx.stroke();
+    ctx.strokeRect(
+      startX + 0.5,
+      SAME_BLOCK_INSET_PX + 0.5,
+      Math.max(0, width - 1),
+      Math.max(0, blockHeight - 1)
+    );
   }
+  ctx.setLineDash([]);
 }
 
 export type HitsoundAreaLabel = {
@@ -467,7 +578,8 @@ export function getHitsoundAreaLabels({
   const labels: HitsoundAreaLabel[] = [];
   const layout = getHitsoundLaneLayout(kind);
 
-  if (showGaps) {
+  // A folded row that is compared shows only its "same" stretches and what differs.
+  if (showGaps && !(comparison && kind === 'line')) {
     const { top, bottom } = getNoAdditionsBounds(kind);
     for (const gap of gapPeriods) {
       const startX = toX(gap.startTimeMs);

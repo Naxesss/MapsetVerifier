@@ -1,8 +1,17 @@
 import { getTimelineX, getTimestampAtPlayhead } from './timelineUtils.ts';
+import type { HorizontalScroller } from './horizontalView.tsx';
+import type { SongAudio } from './webAudioSong.ts';
 
 const MAX_CLOCK_DRIFT_MS = 60;
 const CLOCK_SLEW = 0.08;
 const SCRUB_SETTLE_MS = 120;
+/**
+ * After a start or jump the song is silent for a moment (about 60 ms on Windows) while its time
+ * already reads as moving. The clock starts once the song has truly moved this far.
+ */
+const RESUME_SETTLE_MS = 30;
+/** Gives up waiting for that, should the song's time not move as expected. */
+const RESUME_TIMEOUT_MS = 250;
 /** The browser may snap a written scroll position to a physical pixel, so it reads back different. */
 const SCROLL_POSITION_TOLERANCE_PX = 1;
 
@@ -12,6 +21,15 @@ type TimelineGeometry = {
   endTimeMs: number;
   originX: number;
   endPaddingPx: number;
+};
+
+/** Something that plays along with the song, such as the hitsounds. */
+export type TimelinePlayerListener = {
+  /** Each frame while the song plays steadily. */
+  onFrame: () => void;
+  /** The song stopped, jumped or is waiting: whatever was lined up must not play. */
+  onInterrupt: () => void;
+  onVolume: (percent: number) => void;
 };
 
 type TimelinePlayerCallbacks = {
@@ -27,10 +45,10 @@ type TimelinePlayerCallbacks = {
  * seeking on every scroll would make the song stutter.
  */
 export class TimelinePlayer {
-  private readonly audio: HTMLAudioElement;
+  private readonly audio: SongAudio;
   private readonly callbacks: TimelinePlayerCallbacks;
 
-  private scroller: HTMLElement | null = null;
+  private scroller: HorizontalScroller | null = null;
   private cursor: HTMLElement | null = null;
   private geometry: TimelineGeometry = {
     timelineWidth: 1,
@@ -50,12 +68,17 @@ export class TimelinePlayer {
   private scrubTimer: number | null = null;
   private clockMediaMs = 0;
   private clockPerfMs = 0;
+  /** Set from a start or jump until the song has truly moved: where it was, and since when. */
+  private resumeFrom: { mediaMs: number; perfMs: number } | null = null;
   private hasSource = false;
   private failed = false;
+  private listener: TimelinePlayerListener | null = null;
+  private volumePercent = 100;
 
-  constructor(callbacks: TimelinePlayerCallbacks) {
+  /** Plays the song through `audio` when given, else through an audio element of its own. */
+  constructor(callbacks: TimelinePlayerCallbacks, audio?: SongAudio) {
     this.callbacks = callbacks;
-    this.audio = new Audio();
+    this.audio = audio ?? new Audio();
     this.audio.preload = 'auto';
   }
 
@@ -71,10 +94,18 @@ export class TimelinePlayer {
     // Comes from the settings file, and assigning anything but a finite number throws.
     if (Number.isFinite(percent)) {
       this.audio.volume = Math.max(0, Math.min(1, percent / 100));
+      this.volumePercent = percent;
+      this.listener?.onVolume(percent);
     }
   }
 
-  attach(scroller: HTMLElement, cursor: HTMLElement) {
+  setListener(listener: TimelinePlayerListener | null) {
+    this.listener?.onInterrupt();
+    this.listener = listener;
+    listener?.onVolume(this.volumePercent);
+  }
+
+  attach(scroller: HorizontalScroller, cursor: HTMLElement) {
     this.scroller = scroller;
     this.cursor = cursor;
     this.viewportWidth = scroller.clientWidth;
@@ -152,6 +183,7 @@ export class TimelinePlayer {
     if (this.playing) {
       // Holds the cursor where it was put, or the clock would carry on from the old position.
       this.waitingForAudio = true;
+      this.listener?.onInterrupt();
       this.cancelScrub();
       this.scrubTimer = window.setTimeout(this.finishScrub, SCRUB_SETTLE_MS);
     } else {
@@ -230,6 +262,7 @@ export class TimelinePlayer {
       this.timeMs = this.clampTime(this.audio.currentTime * 1000);
     }
 
+    this.listener?.onInterrupt();
     this.renderView();
     this.callbacks.onPlayingChange(false);
   }
@@ -242,7 +275,7 @@ export class TimelinePlayer {
   private readonly tick = (frameTimeMs: number) => {
     this.frame = requestAnimationFrame(this.tick);
 
-    if (this.waitingForAudio) {
+    if (this.waitingForAudio || !this.settleResume()) {
       return;
     }
 
@@ -265,7 +298,29 @@ export class TimelinePlayer {
     }
 
     this.renderView();
+    // After drawing, as a drag may have just moved the song (which interrupts instead).
+    if (!this.waitingForAudio) {
+      this.listener?.onFrame();
+    }
   };
+
+  /** Whether the song is playing for real, starting the clock the moment it is. */
+  private settleResume() {
+    const { resumeFrom } = this;
+    if (!resumeFrom) {
+      return true;
+    }
+
+    const nowMs = performance.now();
+    const movedMs = this.audio.currentTime * 1000 - resumeFrom.mediaMs;
+    if (movedMs < RESUME_SETTLE_MS && nowMs - resumeFrom.perfMs < RESUME_TIMEOUT_MS) {
+      return false;
+    }
+
+    this.resumeFrom = null;
+    this.anchorClock();
+    return true;
+  }
 
   private readClock(perfMs: number) {
     return this.clockMediaMs + (perfMs - this.clockPerfMs);
@@ -310,7 +365,9 @@ export class TimelinePlayer {
     }
 
     // Rounded together with the scroll position, or the cursor would shake against it by a pixel.
-    const cursorX = Math.round(this.getCursorX(this.timeMs));
+    // A view that moves by fractions of a pixel takes the exact position, for an even glide.
+    const exactX = this.getCursorX(this.timeMs);
+    const cursorX = scroller.subpixel ? exactX : Math.round(exactX);
     const { timelineWidth, originX, endPaddingPx } = this.geometry;
     const maxScrollLeft = Math.max(0, originX + timelineWidth + endPaddingPx - this.viewportWidth);
     const scrollLeft = Math.max(0, Math.min(maxScrollLeft, cursorX - this.getViewCentreX()));
@@ -343,7 +400,8 @@ export class TimelinePlayer {
 
     this.timeMs = this.getTimeAtViewCentre(scrollLeft);
     this.seekPending = true;
-    this.writeCursor(Math.round(this.getCursorX(this.timeMs)));
+    const exactX = this.getCursorX(this.timeMs);
+    this.writeCursor(scroller.subpixel ? exactX : Math.round(exactX));
   };
 
   private readonly handlePlaying = () => {
@@ -353,6 +411,7 @@ export class TimelinePlayer {
 
     this.waitingForAudio = false;
     this.anchorClock();
+    this.resumeFrom = { mediaMs: this.clockMediaMs, perfMs: this.clockPerfMs };
   };
 
   private readonly handleSeeked = () => {
@@ -363,6 +422,7 @@ export class TimelinePlayer {
 
   private readonly handleWaiting = () => {
     this.waitingForAudio = true;
+    this.listener?.onInterrupt();
   };
 
   private readonly handleStopped = () => {

@@ -351,7 +351,20 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
         /// <summary>
         ///     The path exactly as the game works it out, relative to the start of the slider. Worked out on first use.
         /// </summary>
-        internal SliderPath GamePath => gamePath ??= GameSliderPath.Create(this);
+        /// <remarks>
+        ///     Checks read this from several threads at once. The game's path works itself out lazily on first read and
+        ///     isn't safe to do so concurrently, so it is fully worked out here before any other thread can see it.
+        /// </remarks>
+        internal SliderPath GamePath =>
+            LazyInitializer.EnsureInitialized(
+                ref gamePath,
+                () =>
+                {
+                    var path = GameSliderPath.Create(this);
+                    _ = path.Distance;
+                    return path;
+                }
+            );
 
         private List<Vector2> GetPathPxPositions()
         {

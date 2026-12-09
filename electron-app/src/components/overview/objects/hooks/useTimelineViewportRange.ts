@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { getPaddedTimelineTileSpan, getTimelineTimeFromX } from '../timelineUtils.ts';
+import type { HorizontalScroller } from '../horizontalView.tsx';
 
 export type TimelineViewportRange = {
   startX: number;
@@ -10,7 +11,7 @@ const FULL_RANGE: TimelineViewportRange = { startX: -Infinity, endX: Infinity };
 const MIN_OVERSCAN_PX = 512;
 
 export function readTimelineOverscanWindowMs(
-  scrollElement: HTMLElement,
+  scrollElement: Pick<HorizontalScroller, 'clientWidth' | 'scrollLeft'>,
   timelineWidth: number,
   startTimeMs: number,
   endTimeMs: number,
@@ -36,7 +37,9 @@ export function readTimelineOverscanWindowMs(
 export function useTimelineViewportRange(
   scrollRef: RefObject<HTMLDivElement | null>,
   timelineWidth: number,
-  originX: number
+  originX: number,
+  /** Where the view is, when it isn't moved by scrolling `scrollRef`. */
+  horizontalRef?: RefObject<HorizontalScroller | null>
 ): TimelineViewportRange {
   const [range, setRange] = useState<TimelineViewportRange>(FULL_RANGE);
 
@@ -46,8 +49,9 @@ export function useTimelineViewportRange(
   // Skipping this would leave stale pixel bounds filtering tiles at the new scale for one frame,
   // which briefly renders nothing (tiles computed with the old window never overlap the new one).
   useLayoutEffect(() => {
-    const scrollElement = scrollRef.current;
-    if (!scrollElement) {
+    const element = scrollRef.current;
+    const scrollElement = horizontalRef?.current ?? element;
+    if (!element || !scrollElement) {
       return;
     }
 
@@ -88,7 +92,7 @@ export function useTimelineViewportRange(
 
     scrollElement.addEventListener('scroll', handleScroll, { passive: true });
     const resizeObserver = new ResizeObserver(handleScroll);
-    resizeObserver.observe(scrollElement);
+    resizeObserver.observe(element);
 
     return () => {
       if (frame) {
@@ -97,7 +101,7 @@ export function useTimelineViewportRange(
       scrollElement.removeEventListener('scroll', handleScroll);
       resizeObserver.disconnect();
     };
-  }, [originX, scrollRef, timelineWidth]);
+  }, [horizontalRef, originX, scrollRef, timelineWidth]);
 
   return range;
 }

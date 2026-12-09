@@ -34,7 +34,9 @@ function isEmptyWav(bytes: ArrayBuffer) {
 }
 
 async function loadPeaks(url: string): Promise<WaveformPeaks> {
-  const response = await fetch(url);
+  // Skips the cache: the audio player's copy of the same file is stored without the header that
+  // lets this page read it, and reusing that copy fails the load.
+  const response = await fetch(url, { cache: 'no-store' });
   if (!response.ok) throw new Error(`Could not load the audio (${response.status}).`);
   const bytes = await response.arrayBuffer();
   if (bytes.byteLength === 0 || isEmptyWav(bytes)) return EMPTY;

@@ -1,11 +1,19 @@
 import { Box } from '@mantine/core';
-import { memo, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  memo,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react';
 import { HITSOUND_WINDOW_COLORS as COLORS } from './hitsoundWindowLayout.ts';
 import { getSamplesetColor } from '../../../../../utils/samplesets.ts';
 import { getDifficultyHitsounds, type HitsoundRowComparison } from '../../hitsoundComparison.ts';
 import { findSnapSectionAt, getHitsoundSnapSections } from '../../hitsoundSnap.ts';
 import { NO_ADDITIONS_COLOR } from '../../timelineHitsoundLanes.ts';
 import type { ObjectsOverviewDifficulty } from '../../../../../Types';
+import type { HorizontalScroller } from '../../horizontalView.tsx';
 
 const BIN_COUNT = 160;
 const STRIP_HEIGHT = 34;
@@ -20,22 +28,22 @@ function HitsoundSongStrip({
   comparisons,
   startTimeMs,
   endTimeMs,
-  visibleStartMs,
-  visibleEndMs,
+  scrollRef,
+  readVisibleRange,
   onJump,
 }: {
   difficulty: ObjectsOverviewDifficulty | null;
   comparisons: HitsoundRowComparison[];
   startTimeMs: number;
   endTimeMs: number;
-  visibleStartMs: number;
-  visibleEndMs: number;
+  /** The timeline above, whose moving moves the frame. */
+  scrollRef: RefObject<HorizontalScroller | null>;
+  readVisibleRange: () => { startMs: number; endMs: number };
   onJump: (timeMs: number) => void;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const durationMs = Math.max(1, endTimeMs - startTimeMs);
-  const toPercent = (timeMs: number) =>
-    `${(Math.min(Math.max(timeMs - startTimeMs, 0), durationMs) / durationMs) * 100}%`;
 
   const bins = useMemo(() => {
     if (!difficulty) {
@@ -74,6 +82,112 @@ function HitsoundSongStrip({
     return [...marked].filter((index) => index >= 0 && index < BIN_COUNT);
   }, [comparisons, durationMs, startTimeMs]);
 
+  // Made once per difficulty and comparison: the strip itself renders again on every zoom step.
+  const marks = useMemo(() => {
+    const toPercent = (timeMs: number) =>
+      `${(Math.min(Math.max(timeMs - startTimeMs, 0), durationMs) / durationMs) * 100}%`;
+    return (
+      <>
+        {bins.map((bin) =>
+          bin.count === 0 ? null : (
+            <div
+              key={bin.index}
+              style={{
+                position: 'absolute',
+                left: `${(bin.index / BIN_COUNT) * 100}%`,
+                width: `calc(${100 / BIN_COUNT}% - 1px)`,
+                bottom: 4,
+                height: Math.round(4 + 20 * Math.min(1, bin.level * (bin.kiai ? 1 : 0.8))),
+                borderRadius: 1,
+                background: bin.color,
+                opacity: bin.kiai ? 0.9 : 0.55,
+              }}
+            />
+          )
+        )}
+        {(difficulty?.hitsoundGapPeriods ?? []).map((gap) => (
+          <div
+            key={gap.startTimeMs}
+            style={{
+              position: 'absolute',
+              left: toPercent(gap.startTimeMs),
+              width: `calc(${toPercent(gap.endTimeMs)} - ${toPercent(gap.startTimeMs)})`,
+              top: 0,
+              height: 3,
+              borderRadius: 2,
+              background: NO_ADDITIONS_COLOR,
+              opacity: 0.7,
+            }}
+          />
+        ))}
+        {differenceBins.map((index) => (
+          <div
+            key={index}
+            style={{
+              position: 'absolute',
+              left: `calc(${((index + 0.5) / BIN_COUNT) * 100}% - 2px)`,
+              top: 0,
+              width: 4,
+              height: 4,
+              borderRadius: '50%',
+              background: COLORS.difference,
+            }}
+          />
+        ))}
+      </>
+    );
+  }, [bins, difficulty, differenceBins, durationMs, startTimeMs]);
+
+  // Moved by hand on every scroll: it follows the song each frame, which as state would re-render.
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) {
+      return;
+    }
+    let stripWidth = 0;
+    let lastWidth = '';
+    let lastValue = '';
+    // Only a transform changes per frame, which the compositor moves without laying anything out.
+    const update = () => {
+      const strip = ref.current;
+      const frame = frameRef.current;
+      if (!strip || !frame) {
+        return;
+      }
+      const { startMs, endMs } = readVisibleRange();
+      const toPx = (timeMs: number) =>
+        (Math.min(Math.max(timeMs - startTimeMs, 0), durationMs) / durationMs) * stripWidth;
+      const left = toPx(startMs) - 1;
+      // Whole pixels, so the width (which needs a layout) only changes when it really does.
+      const width = `${Math.round(Math.max(4, toPx(endMs) - toPx(startMs) + 3))}px`;
+      frame.style.transform = `translate3d(${left}px, 0, 0)`;
+      if (width !== lastWidth) {
+        lastWidth = width;
+        frame.style.width = width;
+      }
+      const value = String(Math.round(((startMs - startTimeMs) / durationMs) * 100));
+      if (value !== lastValue) {
+        lastValue = value;
+        strip.setAttribute('aria-valuenow', value);
+      }
+    };
+    const measure = () => {
+      stripWidth = ref.current?.clientWidth ?? 0;
+      update();
+    };
+    measure();
+    scroller.addEventListener('scroll', update, { passive: true });
+    // The view's own size is in `readVisibleRange`, which is new whenever it changes.
+    const observer = new ResizeObserver(measure);
+    if (ref.current) {
+      observer.observe(ref.current);
+    }
+    return () => {
+      scroller.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  });
+
   const jumpTo = (event: ReactPointerEvent<HTMLDivElement>) => {
     const bounds = ref.current?.getBoundingClientRect();
     if (!bounds || bounds.width <= 0) {
@@ -90,7 +204,6 @@ function HitsoundSongStrip({
       aria-label="Whole song"
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(((visibleStartMs - startTimeMs) / durationMs) * 100)}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         jumpTo(event);
@@ -109,58 +222,13 @@ function HitsoundSongStrip({
         touchAction: 'none',
       }}
     >
-      {bins.map((bin) =>
-        bin.count === 0 ? null : (
-          <Box
-            key={bin.index}
-            style={{
-              position: 'absolute',
-              left: `${(bin.index / BIN_COUNT) * 100}%`,
-              width: `calc(${100 / BIN_COUNT}% - 1px)`,
-              bottom: 4,
-              height: Math.round(4 + 20 * Math.min(1, bin.level * (bin.kiai ? 1 : 0.8))),
-              borderRadius: 1,
-              background: bin.color,
-              opacity: bin.kiai ? 0.9 : 0.55,
-            }}
-          />
-        )
-      )}
-      {(difficulty?.hitsoundGapPeriods ?? []).map((gap) => (
-        <Box
-          key={gap.startTimeMs}
-          style={{
-            position: 'absolute',
-            left: toPercent(gap.startTimeMs),
-            width: `calc(${toPercent(gap.endTimeMs)} - ${toPercent(gap.startTimeMs)})`,
-            top: 0,
-            height: 3,
-            borderRadius: 2,
-            background: NO_ADDITIONS_COLOR,
-            opacity: 0.7,
-          }}
-        />
-      ))}
-      {differenceBins.map((index) => (
-        <Box
-          key={index}
-          style={{
-            position: 'absolute',
-            left: `calc(${((index + 0.5) / BIN_COUNT) * 100}% - 2px)`,
-            top: 0,
-            width: 4,
-            height: 4,
-            borderRadius: '50%',
-            background: COLORS.difference,
-          }}
-        />
-      ))}
+      {marks}
       <Box
+        ref={frameRef}
         style={{
           position: 'absolute',
-          left: `calc(${toPercent(visibleStartMs)} - 1px)`,
-          width: `calc(${toPercent(visibleEndMs)} - ${toPercent(visibleStartMs)} + 3px)`,
-          minWidth: 4,
+          left: 0,
+          willChange: 'transform',
           top: 0,
           height: STRIP_HEIGHT,
           boxSizing: 'border-box',

@@ -1,4 +1,4 @@
-import { Box, useMantineTheme } from '@mantine/core';
+import { useMantineTheme } from '@mantine/core';
 import {
   memo,
   useCallback,
@@ -167,7 +167,7 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
   );
 
   return (
-    <Box
+    <div
       style={{
         position: 'absolute',
         left: tile.startX,
@@ -178,12 +178,13 @@ const TimelineCanvasTile = memo(function TimelineCanvasTile({
     >
       <AutoResizeCanvas
         maxPixelRatio={1}
+        deferOffscreen
         fixedWidth={tile.width}
         fixedHeight={height}
         draw={draw}
         redrawDeps={redrawDeps}
       />
-    </Box>
+    </div>
   );
 });
 
@@ -376,7 +377,7 @@ function TimelineRow({ difficulty, height }: TimelineRowProps) {
     : undefined;
 
   return (
-    <Box
+    <div
       ref={rowRef}
       onContextMenu={handleContextMenu}
       onMouseDown={(event) => {
@@ -412,7 +413,7 @@ function TimelineRow({ difficulty, height }: TimelineRowProps) {
           />
         ))}
       {selectedMomentMs !== null && (
-        <Box
+        <div
           aria-hidden
           style={{
             pointerEvents: 'none',
@@ -437,7 +438,7 @@ function TimelineRow({ difficulty, height }: TimelineRowProps) {
       )}
       {contextMenuState && (
         <>
-          <Box
+          <div
             style={{
               pointerEvents: 'none',
               position: 'absolute',
@@ -451,7 +452,7 @@ function TimelineRow({ difficulty, height }: TimelineRowProps) {
               zIndex: 8,
             }}
           />
-          <Box
+          <div
             style={{
               pointerEvents: 'none',
               position: 'absolute',
@@ -469,28 +470,29 @@ function TimelineRow({ difficulty, height }: TimelineRowProps) {
           />
         </>
       )}
-      <TimelineObjectContextMenu
-        opened={contextMenuState !== null}
-        anchorX={contextMenuState?.localX ?? null}
-        anchorY={contextMenuState?.localY ?? null}
-        onClose={() => setContextMenuState(null)}
-        onGoToTimestamp={goToObject}
-        onCopyTimestamp={copyEditorTimestamp}
-        goToLabel="Go to object"
-        timestampLabel={formatEditorTimestamp(contextMenuState?.timestampMs ?? 0)}
-      />
-      <TimelineObjectHeadHovercard
-        difficulty={difficulty}
-        hover={headHover}
-        opened={
-          headHover !== null &&
-          !isPanningTimeline &&
-          contextMenuState === null &&
-          viewMode !== 'hitsounding'
-        }
-        anchorY={height / 2}
-      />
-    </Box>
+      {/* Only while open: a closed menu still costs a render with every zoom step of every row. */}
+      {contextMenuState && (
+        <TimelineObjectContextMenu
+          opened
+          anchorX={contextMenuState.localX}
+          anchorY={contextMenuState.localY}
+          onClose={() => setContextMenuState(null)}
+          onGoToTimestamp={goToObject}
+          onCopyTimestamp={copyEditorTimestamp}
+          goToLabel="Go to object"
+          timestampLabel={formatEditorTimestamp(contextMenuState.timestampMs)}
+        />
+      )}
+      {/* The hitsound view never shows it. */}
+      {viewMode !== 'hitsounding' && (
+        <TimelineObjectHeadHovercard
+          difficulty={difficulty}
+          hover={headHover}
+          opened={headHover !== null && !isPanningTimeline && contextMenuState === null}
+          anchorY={height / 2}
+        />
+      )}
+    </div>
   );
 }
 

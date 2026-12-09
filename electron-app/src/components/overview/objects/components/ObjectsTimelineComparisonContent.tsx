@@ -9,6 +9,7 @@ import TimelinePlaybackControls from './TimelinePlaybackControls.tsx';
 import TimelinePlaybackGuard from './TimelinePlaybackGuard.tsx';
 import TimelineShortcutHints from './TimelineShortcutHints.tsx';
 import TimelineZoomControls from './TimelineZoomControls.tsx';
+import { LABEL_WIDTH } from '../constants.ts';
 import {
   useTimelineController,
   useTimelineEdges,
@@ -201,12 +202,6 @@ export default function ObjectsTimelineComparisonContent({
                   setVolume={setVolume}
                 />
               )}
-              {showScrollModeControls && (
-                <TimelineShortcutHints
-                  zoomActive={zoomModeActive}
-                  scrollActive={scrollModeActive}
-                />
-              )}
               {scrollModeExtra}
             </Group>
           )}
@@ -354,6 +349,12 @@ export default function ObjectsTimelineComparisonContent({
           </Box>
         </Box>
       </Box>
+      {showScrollModeControls && (
+        // Below the timeline, like in the Hitsounds window, so the controls above fit one line.
+        <Group gap="md" wrap="wrap" align="center" pl={LABEL_WIDTH} mt={-6}>
+          <TimelineShortcutHints zoomActive={zoomModeActive} scrollActive={scrollModeActive} />
+        </Group>
+      )}
     </Stack>
   );
 }

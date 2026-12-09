@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Box,
   Group,
   Stack,
   Text,
@@ -23,6 +22,7 @@ import GameModeIcon from '../../../../icons/GameModeIcon.tsx';
 import { LABEL_WIDTH } from '../../constants.ts';
 import { useHitsoundCompare, type HitsoundRowKind } from '../../context/HitsoundCompareContext.tsx';
 import { useTimelineEdges, useTimelineScale } from '../../context/ObjectsTimelineContext.tsx';
+import { TimelineTrack } from '../../horizontalView.tsx';
 import { getHitsoundLaneLayout, HITSOUND_ROW_HEIGHTS } from '../../timelineHitsoundLanes.ts';
 import TimelineRow from '../TimelineRow.tsx';
 import type { ObjectsOverviewDifficulty } from '../../../../../Types';
@@ -35,17 +35,20 @@ const LANE_NAMES = [
   { lane: 'body', full: 'Slider', short: '' },
 ] as const;
 
+/** Catch never plays a slider's slide, only its ticks (the big droplets). */
+const CATCH_BODY_LANE_NAME = 'Ticks';
+
 /** Room the lane names take at the right of the name column. */
 const LANE_NAME_WIDTH: Record<HitsoundRowKind, number> = { lanes: 44, compact: 12, line: 0 };
 
 /** The lane names, lined up with the lanes of the row (the row's border puts them 1 px lower). */
-function LaneNames({ kind }: { kind: HitsoundRowKind }) {
+function LaneNames({ kind, isCatch }: { kind: HitsoundRowKind; isCatch: boolean }) {
   if (kind === 'line') {
     return null;
   }
   const layout = getHitsoundLaneLayout(kind);
   return (
-    <Box
+    <div
       aria-hidden
       style={{ position: 'relative', flex: `0 0 ${LANE_NAME_WIDTH[kind]}px`, height: '100%' }}
     >
@@ -63,12 +66,125 @@ function LaneNames({ kind }: { kind: HitsoundRowKind }) {
             lineHeight: `${layout.chipHeight + 2}px`,
           }}
         >
-          {kind === 'lanes' ? full : short}
+          {kind !== 'lanes' ? short : lane === 'body' && isCatch ? CATCH_BODY_LANE_NAME : full}
         </Text>
       ))}
-    </Box>
+    </div>
   );
 }
+
+/**
+ * The name, note and lane names of a row. Apart from the row, as it stays the same while the row
+ * redraws on every zoom step.
+ */
+const RowNameColumn = memo(function RowNameColumn({
+  difficulty,
+  difficultyKey,
+  kind,
+  height,
+  note,
+  noteColor,
+}: {
+  difficulty: ObjectsOverviewDifficulty;
+  difficultyKey: string;
+  kind: HitsoundRowKind;
+  height: number;
+  note: string;
+  noteColor: string | undefined;
+}) {
+  const theme = useMantineTheme();
+  const compare = useHitsoundCompare();
+  const isFocus = kind === 'lanes';
+  const mode = normalizeMode(difficulty.mode);
+  // Folded rows keep a short name to two lines, like the Objects timeline; taller rows also fit the note.
+  const nameLines = kind === 'compact' ? 1 : 2;
+
+  return (
+    <div
+      data-stop-timeline-pan="true"
+      style={{
+        position: 'sticky',
+        left: 0,
+        zIndex: 3,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 4,
+        flex: `0 0 ${LABEL_WIDTH}px`,
+        height,
+        paddingInline: theme.spacing.xs,
+        background: theme.colors.dark[8],
+        borderRight: `1px solid ${theme.colors.dark[4]}`,
+        boxShadow: isFocus
+          ? `inset 3px 0 0 ${COLORS.focusAccent}, 8px 0 16px rgba(0, 0, 0, 0.18)`
+          : '8px 0 16px rgba(0, 0, 0, 0.18)',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+        cursor: 'default',
+      }}
+    >
+      <Tooltip label="Compare with this one" disabled={isFocus} openDelay={500} position="right">
+        <UnstyledButton
+          onClick={() => compare?.selectDifficulty(difficultyKey)}
+          aria-label={isFocus ? difficulty.version : `Compare with ${difficulty.version}`}
+          style={{
+            flex: '1 1 auto',
+            minWidth: 0,
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+          }}
+        >
+          <Group gap="sm" wrap="nowrap" style={{ width: '100%', minWidth: 0, overflow: 'hidden' }}>
+            <GameModeIcon
+              mode={mode}
+              size={18}
+              starRating={difficulty.starRating}
+              color={getModeAccentColor(mode)}
+            />
+            <Stack gap={0} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+              <Text
+                fw={600}
+                size="sm"
+                lh={1.2}
+                lineClamp={nameLines}
+                title={difficulty.version}
+                style={{ width: '100%', minWidth: 0, overflowWrap: 'anywhere' }}
+              >
+                {difficulty.version}
+              </Text>
+              {note && (
+                <Text size="xs" c={noteColor ?? 'dimmed'} lh={1.3} truncate>
+                  {note}
+                </Text>
+              )}
+            </Stack>
+          </Group>
+        </UnstyledButton>
+      </Tooltip>
+      {!isFocus && (
+        <Tooltip label={kind === 'compact' ? 'Fold' : 'Open'} openDelay={300}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="sm"
+            aria-expanded={kind === 'compact'}
+            aria-label={
+              kind === 'compact' ? `Fold ${difficulty.version}` : `Open ${difficulty.version}`
+            }
+            onClick={() => compare?.toggleExpanded(difficultyKey)}
+            style={{ flex: '0 0 auto' }}
+          >
+            <IconChevronDown
+              size={14}
+              style={{ transform: kind === 'compact' ? undefined : 'rotate(-90deg)' }}
+            />
+          </ActionIcon>
+        </Tooltip>
+      )}
+      <LaneNames kind={kind} isCatch={difficulty.mode === 'Catch'} />
+    </div>
+  );
+});
 
 /** One difficulty in the hitsound window, built like a row of the Objects timeline. */
 function HitsoundWindowRow({
@@ -92,7 +208,6 @@ function HitsoundWindowRow({
   const count = comparison ? comparison.differenceTimes.length + comparison.extraTimes.length : 0;
   const referenceName = compare?.referenceDifficulty?.version ?? null;
   const countLabel = `${count} ${count === 1 ? 'difference' : 'differences'}`;
-  const mode = normalizeMode(difficulty.mode);
 
   const note = isReference
     ? 'Compared with'
@@ -102,11 +217,9 @@ function HitsoundWindowRow({
         : countLabel
       : '';
   const noteColor = isReference || count > 0 ? COLORS.difference : undefined;
-  // Folded rows keep a short name to two lines, like the Objects timeline; taller rows also fit the note.
-  const nameLines = kind === 'compact' ? 1 : 2;
 
   return (
-    <Box
+    <div
       style={{
         // The row in focus stays on screen while the others scroll past it, so on a small
         // window it is never scrolled away under the folded rows.
@@ -116,8 +229,7 @@ function HitsoundWindowRow({
         zIndex: isFocus ? 4 : undefined,
         display: 'flex',
         alignItems: 'stretch',
-        width: contentWidth,
-        minWidth: contentWidth,
+        width: '100%',
         height,
         borderRadius: theme.radius.sm,
         // Covers the rows scrolling under it, gaps included.
@@ -125,132 +237,42 @@ function HitsoundWindowRow({
         background: isFocus ? 'var(--mantine-color-dark-7)' : undefined,
       }}
     >
-      <Box
-        data-stop-timeline-pan="true"
-        style={{
-          position: 'sticky',
-          left: 0,
-          zIndex: 3,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          flex: `0 0 ${LABEL_WIDTH}px`,
-          height,
-          paddingInline: theme.spacing.xs,
-          background: theme.colors.dark[8],
-          borderRight: `1px solid ${theme.colors.dark[4]}`,
-          boxShadow: isFocus
-            ? `inset 3px 0 0 ${COLORS.focusAccent}, 8px 0 16px rgba(0, 0, 0, 0.18)`
-            : '8px 0 16px rgba(0, 0, 0, 0.18)',
-          boxSizing: 'border-box',
-          overflow: 'hidden',
-          cursor: 'default',
-        }}
+      <RowNameColumn
+        difficulty={difficulty}
+        difficultyKey={difficultyKey}
+        kind={kind}
+        height={height}
+        note={note}
+        noteColor={noteColor}
+      />
+      {/* The visible part of the row; the drawing inside slides with the view. */}
+      <div
+        style={{ flex: '1 1 auto', minWidth: 0, position: 'relative', height, overflow: 'clip' }}
       >
-        <Tooltip label="Show all lanes" disabled={isFocus} openDelay={500} position="right">
-          <UnstyledButton
-            onClick={() => compare?.setFocusKey(difficultyKey)}
-            aria-label={isFocus ? difficulty.version : `Show all lanes of ${difficulty.version}`}
+        <TimelineTrack
+          style={{ position: 'absolute', top: 0, left: -LABEL_WIDTH, width: contentWidth, height }}
+        >
+          <div
             style={{
-              flex: '1 1 auto',
-              minWidth: 0,
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
+              height,
+              position: 'absolute',
+              top: 0,
+              left: originX,
+              width: timelineWidth,
+              borderRadius: theme.radius.sm,
+              // Clips without becoming a scroll area, so the area names inside can stick to the view.
+              overflow: 'clip',
+              border: `1px solid ${theme.colors.dark[4]}`,
+              boxSizing: 'border-box',
+              // Keeps the row's own marks under the columns at either side.
+              isolation: 'isolate',
             }}
           >
-            <Group
-              gap="sm"
-              wrap="nowrap"
-              style={{ width: '100%', minWidth: 0, overflow: 'hidden' }}
-            >
-              <GameModeIcon
-                mode={mode}
-                size={18}
-                starRating={difficulty.starRating}
-                color={getModeAccentColor(mode)}
-              />
-              <Stack gap={0} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-                <Text
-                  fw={600}
-                  size="sm"
-                  lh={1.2}
-                  lineClamp={nameLines}
-                  title={difficulty.version}
-                  style={{ width: '100%', minWidth: 0, overflowWrap: 'anywhere' }}
-                >
-                  {difficulty.version}
-                </Text>
-                {note && (
-                  <Text size="xs" c={noteColor ?? 'dimmed'} lh={1.3} truncate>
-                    {note}
-                  </Text>
-                )}
-              </Stack>
-            </Group>
-          </UnstyledButton>
-        </Tooltip>
-        {kind === 'line' && count > 0 && (
-          <Tooltip label={`${countLabel} from ${referenceName}`}>
-            <Box
-              aria-label={countLabel}
-              style={{
-                fontSize: 10,
-                fontWeight: 800,
-                color: theme.colors.dark[8],
-                background: COLORS.difference,
-                borderRadius: 8,
-                padding: '0 5px',
-                lineHeight: '15px',
-                flexShrink: 0,
-              }}
-            >
-              {count}
-            </Box>
-          </Tooltip>
-        )}
-        {!isFocus && (
-          <Tooltip label={kind === 'compact' ? 'Fold' : 'Open'} openDelay={300}>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="sm"
-              aria-expanded={kind === 'compact'}
-              aria-label={
-                kind === 'compact' ? `Fold ${difficulty.version}` : `Open ${difficulty.version}`
-              }
-              onClick={() => compare?.toggleExpanded(difficultyKey)}
-              style={{ flex: '0 0 auto' }}
-            >
-              <IconChevronDown
-                size={14}
-                style={{ transform: kind === 'compact' ? undefined : 'rotate(-90deg)' }}
-              />
-            </ActionIcon>
-          </Tooltip>
-        )}
-        <LaneNames kind={kind} />
-      </Box>
-      <Box style={{ flex: `0 0 ${originX - LABEL_WIDTH}px` }} />
-      <Box
-        h={height}
-        style={{
-          flex: `0 0 ${timelineWidth}px`,
-          minWidth: timelineWidth,
-          width: timelineWidth,
-          position: 'relative',
-          borderRadius: theme.radius.sm,
-          // Clips without becoming a scroll area, so the area names inside can stick to the view.
-          overflow: 'clip',
-          border: `1px solid ${theme.colors.dark[4]}`,
-          boxSizing: 'border-box',
-          // Keeps the row's own marks under the sticky columns.
-          isolation: 'isolate',
-        }}
-      >
-        <TimelineRow difficulty={difficulty} height={height - 2} />
-        <HitsoundAreaLabels difficulty={difficulty} kind={kind} comparison={comparison} />
-      </Box>
+            <TimelineRow difficulty={difficulty} height={height - 2} />
+            <HitsoundAreaLabels difficulty={difficulty} kind={kind} comparison={comparison} />
+          </div>
+        </TimelineTrack>
+      </div>
       {compare?.selectedMomentMs != null && (
         <HitsoundMomentCell
           difficulty={difficulty}
@@ -261,7 +283,7 @@ function HitsoundWindowRow({
           width={DOCK_WIDTH}
         />
       )}
-    </Box>
+    </div>
   );
 }
 

@@ -4,11 +4,16 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type RefObject,
 } from 'react';
+import type { HorizontalScroller } from '../horizontalView.tsx';
 
-export function useHorizontalScrollPan() {
+/** `horizontalRef` moves the view instead of the scroll area itself, when given. */
+export function useHorizontalScrollPan(horizontalRef?: RefObject<HorizontalScroller | null>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const dragState = useRef({ isDragging: false, startX: 0, scrollLeft: 0 });
+  // Moves by the mouse's last step rather than from where the drag began, so a view the player
+  // moved on its own during the drag (holding still while playing) is not pulled back.
+  const dragState = useRef({ isDragging: false, lastX: 0 });
   const [isPanningTimeline, setIsPanningTimeline] = useState(false);
 
   const stopDragging = useCallback(() => {
@@ -25,20 +30,18 @@ export function useHorizontalScrollPan() {
       return;
     }
 
-    dragState.current = {
-      isDragging: true,
-      startX: event.clientX,
-      scrollLeft: container.scrollLeft,
-    };
+    dragState.current = { isDragging: true, lastX: event.clientX };
     setIsPanningTimeline(true);
   };
 
   const handleMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
-    const container = scrollRef.current;
+    const container = horizontalRef?.current ?? scrollRef.current;
     if (!container || !dragState.current.isDragging) return;
 
-    const deltaX = event.clientX - dragState.current.startX;
-    container.scrollLeft = dragState.current.scrollLeft - deltaX;
+    const deltaX = event.clientX - dragState.current.lastX;
+    if (deltaX === 0) return;
+    dragState.current.lastX = event.clientX;
+    container.scrollTo({ left: container.scrollLeft - deltaX });
   };
 
   useEffect(() => {

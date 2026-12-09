@@ -164,6 +164,7 @@ export function drawTimelineRow(
       comparison: hitsoundRow?.comparison ?? null,
       referenceName: hitsoundRow?.referenceName ?? null,
       layers,
+      hasSliderSlides: difficulty.mode !== 'Catch',
       startTimeMs,
       durationMs,
       width: timelineWidth,

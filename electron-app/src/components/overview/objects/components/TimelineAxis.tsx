@@ -8,7 +8,13 @@ interface TimelineAxisProps {
   width: number;
   tickIntervalMs: number;
   linePosition: 'top' | 'bottom';
+  /** Only the ticks between these (in px along the axis) are drawn, when given. */
+  visibleStartX?: number;
+  visibleEndX?: number;
 }
+
+/** Room for a label that sits half outside the drawn part. */
+const LABEL_OVERHANG_PX = 40;
 
 export default function TimelineAxis({
   startTimeMs,
@@ -16,16 +22,24 @@ export default function TimelineAxis({
   width,
   tickIntervalMs,
   linePosition,
+  visibleStartX = -Infinity,
+  visibleEndX = Infinity,
 }: TimelineAxisProps) {
   const theme = useMantineTheme();
   const durationMs = Math.max(1, endTimeMs - startTimeMs);
-  const firstTickMs = Math.ceil(startTimeMs / tickIntervalMs) * tickIntervalMs;
+  // Zoomed in, the whole song has thousands of ticks; only those near the view are drawn.
+  const fromMs =
+    startTimeMs +
+    (Math.max(0, visibleStartX - LABEL_OVERHANG_PX) / Math.max(1, width)) * durationMs;
+  const toMs = startTimeMs + ((visibleEndX + LABEL_OVERHANG_PX) / Math.max(1, width)) * durationMs;
+  const firstTickMs = Math.ceil(Math.max(startTimeMs, fromMs) / tickIntervalMs) * tickIntervalMs;
+  const lastTickMs = Math.min(endTimeMs, toMs);
   const ticks: number[] = [];
   const lineY = linePosition === 'bottom' ? AXIS_HEIGHT - 1.5 : 1.5;
   const tickEndY = linePosition === 'bottom' ? lineY - 8 : lineY + 8;
   const labelY = linePosition === 'bottom' ? 11 : AXIS_HEIGHT - 9;
 
-  for (let tick = firstTickMs; tick <= endTimeMs; tick += tickIntervalMs) {
+  for (let tick = firstTickMs; tick <= lastTickMs; tick += tickIntervalMs) {
     ticks.push(tick);
   }
 
