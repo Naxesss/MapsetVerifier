@@ -1,7 +1,7 @@
 import { DndContext } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Paper, Stack, Text } from '@mantine/core';
-import { useCallback, useLayoutEffect, useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import HitsoundSongStrip from './hitsounds/HitsoundSongStrip.tsx';
 import SortableTimelineDifficultyRow from './SortableTimelineDifficultyRow.tsx';
 import TimelineAxisRow from './TimelineAxisRow.tsx';
@@ -28,9 +28,14 @@ import {
   getTimelineTimeFromX,
   getTimelineX,
 } from '../timelineUtils.ts';
+import type { Playhead } from '../playhead.ts';
 
 export type ObjectsTimelineComparisonContentProps = {
   audioUrl?: string;
+  /** Set to read where the song is, for handing it to the Hitsounds window. */
+  playheadRef?: React.RefObject<(() => Playhead) | null>;
+  /** Where the Hitsounds window left the song, to carry on from when it closes. */
+  startAt?: Playhead | null;
 };
 
 /**
@@ -39,6 +44,8 @@ export type ObjectsTimelineComparisonContentProps = {
  */
 export default function ObjectsTimelineComparisonContent({
   audioUrl,
+  playheadRef,
+  startAt,
 }: ObjectsTimelineComparisonContentProps) {
   const controller = useTimelineController();
   const pan = useTimelinePan();
@@ -185,6 +192,36 @@ export default function ObjectsTimelineComparisonContent({
     },
     [durationMs, originX, startTimeMs, timelineWidth, view]
   );
+
+  useLayoutEffect(() => {
+    if (!playheadRef) {
+      return;
+    }
+    playheadRef.current = () => {
+      if (audioUrl) {
+        return { timeMs: getTimeMs(), playing: isPlaying };
+      }
+      const { startMs, endMs } = readVisibleRange();
+      return { timeMs: (startMs + endMs) / 2, playing: false };
+    };
+  }, [audioUrl, getTimeMs, isPlaying, playheadRef, readVisibleRange]);
+
+  // Carries on from where the Hitsounds window left the song, once it hands it back.
+  const appliedStartRef = useRef<Playhead | null>(null);
+  useLayoutEffect(() => {
+    if (!startAt || startAt === appliedStartRef.current) {
+      return;
+    }
+    appliedStartRef.current = startAt;
+    if (audioUrl) {
+      seek(startAt.timeMs);
+      if (startAt.playing && !isUnavailable) {
+        toggle();
+      }
+    } else {
+      scrollToTime(startAt.timeMs);
+    }
+  }, [audioUrl, isUnavailable, scrollToTime, seek, startAt, toggle]);
 
   /** Whether a point is over the moving part, not the name column. */
   const isOverTimeline = (clientX: number) => {

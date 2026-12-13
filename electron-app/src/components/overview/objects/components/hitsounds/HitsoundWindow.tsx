@@ -63,6 +63,7 @@ import { WebAudioSong } from '../../webAudioSong.ts';
 import TimelineDock from '../TimelineDock.tsx';
 import TimelinePlaybackGuard from '../TimelinePlaybackGuard.tsx';
 import type { HitsoundRowComparison } from '../../hitsoundComparison.ts';
+import type { Playhead } from '../../playhead.ts';
 
 const NO_COMPARISON = 'nothing';
 const noop = () => {};
@@ -162,7 +163,10 @@ function DifferenceStepper({
 }
 
 type HitsoundWindowProps = {
-  onClose: () => void;
+  /** Told where the song is, so the Objects timeline carries on from there. */
+  onClose: (playhead: Playhead) => void;
+  /** Where the Objects timeline was, so the window opens at the same moment. */
+  startAt?: Playhead | null;
   audioUrl?: string;
 };
 
@@ -198,7 +202,7 @@ export default function HitsoundWindow(props: HitsoundWindowProps) {
   );
 }
 
-function HitsoundWindowContent({ onClose, audioUrl }: HitsoundWindowProps) {
+function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: HitsoundWindowProps) {
   const controller = useTimelineController();
   const {
     scale: { startTimeMs, endTimeMs },
@@ -399,6 +403,33 @@ function HitsoundWindowContent({ onClose, audioUrl }: HitsoundWindowProps) {
     },
     [dockWidth, durationMs, originX, startTimeMs, timelineWidth, view]
   );
+
+  // Opens at the moment the Objects timeline was at, and plays on if it was playing. Once the
+  // view has its size, as before that there is no middle to put the moment in.
+  const startedRef = useRef(false);
+  useLayoutEffect(() => {
+    if (startedRef.current || !startAt || endPaddingPx === 0) {
+      return;
+    }
+    startedRef.current = true;
+    if (audioUrl) {
+      seek(startAt.timeMs);
+      if (startAt.playing) {
+        toggle();
+      }
+    } else {
+      scrollToTime(startAt.timeMs);
+    }
+  }, [audioUrl, endPaddingPx, scrollToTime, seek, startAt, toggle]);
+
+  // Hands the moment back on closing, so the Objects timeline carries on from where this was.
+  const onClose = useCallback(() => {
+    const { startMs, endMs } = readVisibleRange();
+    handOver({
+      timeMs: audioUrl ? getTimeMs() : (startMs + endMs) / 2,
+      playing: !!audioUrl && isPlaying,
+    });
+  }, [audioUrl, getTimeMs, handOver, isPlaying, readVisibleRange]);
 
   // A picked moment that would sit under the moment column, or off screen, is brought into view.
   useEffect(() => {

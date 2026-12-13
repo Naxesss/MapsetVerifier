@@ -1,6 +1,6 @@
 import { ActionIcon, Box, Button, Select, Tooltip } from '@mantine/core';
 import { IconEye, IconEyeOff, IconWaveSine } from '@tabler/icons-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import HitsoundWindow from './hitsounds/HitsoundWindow.tsx';
 import ObjectsTimelineComparisonContent from './ObjectsTimelineComparisonContent.tsx';
 import ObjectsTimelineHelpButton from './ObjectsTimelineHelpButton.tsx';
@@ -31,6 +31,7 @@ import {
 import { getDifficultyKey } from '../timelineUtils.ts';
 import type { Mode, ObjectsOverviewDifficulty } from '../../../../Types';
 import type { TimelinePanValue } from '../context/types.ts';
+import type { Playhead } from '../playhead.ts';
 import type { ObjectsModeGroup } from '../types.ts';
 
 interface ObjectsTimelineComparisonProps {
@@ -112,8 +113,19 @@ function ObjectsTimelineComparisonBody({
     horizontalRef
   );
 
+  // The song's place is handed between the two, so switching keeps the same moment (and keeps
+  // playing if it was).
+  const objectsPlayheadRef = useRef<(() => Playhead) | null>(null);
+  const [handoff, setHandoff] = useState<Playhead | null>(null);
   const [hitsoundsOpen, setHitsoundsOpen] = useState(false);
-  const closeHitsounds = useCallback(() => setHitsoundsOpen(false), []);
+  const openHitsounds = useCallback(() => {
+    setHandoff(objectsPlayheadRef.current?.() ?? null);
+    setHitsoundsOpen(true);
+  }, []);
+  const closeHitsounds = useCallback((playhead: Playhead) => {
+    setHandoff(playhead);
+    setHitsoundsOpen(false);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -138,7 +150,7 @@ function ObjectsTimelineComparisonBody({
       actions={
         <TimelineHeaderControls
           hitsoundAvailable={isHitsoundViewAvailable(activeMode)}
-          onOpenHitsounds={() => setHitsoundsOpen(true)}
+          onOpenHitsounds={openHitsounds}
         />
       }
     >
@@ -150,12 +162,16 @@ function ObjectsTimelineComparisonBody({
                 <ObjectsTimelineComparisonContent
                   // The window plays the song itself while it is open.
                   audioUrl={hitsoundsOpen ? undefined : audioUrl}
+                  playheadRef={objectsPlayheadRef}
+                  startAt={hitsoundsOpen ? null : handoff}
                 />
               </TimelineViewportProvider>
             </TimelineEdgesProvider>
           </TimelinePanProvider>
         </TimelineFullViewProvider>
-        {hitsoundsOpen && <HitsoundWindow onClose={closeHitsounds} audioUrl={audioUrl} />}
+        {hitsoundsOpen && (
+          <HitsoundWindow onClose={closeHitsounds} audioUrl={audioUrl} startAt={handoff} />
+        )}
       </Box>
     </SectionCard>
   );
