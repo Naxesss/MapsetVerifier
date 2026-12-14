@@ -1,6 +1,6 @@
 {
   "page": "mania",
-  "commit": "d70f1fe4fa2443a114d7e17be144d8900247fca4",
+  "commit": "f3f0c8c2addafde694154d0582342140490aeaea",
   "statements": [
     {
       "id": "mania/auto-mod-able-achieve-full",
@@ -83,6 +83,26 @@
       }
     },
     {
+      "id": "mania/long-notes-held-least-24",
+      "upstream": {
+        "path": [
+          "Overall",
+          "General"
+        ],
+        "kind": "rule",
+        "lead": "Long notes must be held for at least 24 milliseconds.",
+        "fingerprint": "long notes must be held for at least 24 milliseconds",
+        "bodyHash": "6cd0c7ede0eaac70",
+        "anchor": "general",
+        "startLine": 70,
+        "endLine": 70,
+        "difficulties": []
+      },
+      "curation": {
+        "automation": "unknown"
+      }
+    },
+    {
       "id": "mania/beatmaps-only-use-4-10",
       "upstream": {
         "path": [
@@ -94,8 +114,8 @@
         "fingerprint": "beatmaps can only use 4 10 12 14 16 or 18 keys",
         "bodyHash": "e09179ba89bb81a8",
         "anchor": "general",
-        "startLine": 70,
-        "endLine": 70,
+        "startLine": 71,
+        "endLine": 71,
         "difficulties": []
       },
       "curation": {
@@ -114,8 +134,8 @@
         "fingerprint": "for key counts above 10 the playstyle must be one of 10k2s dp ez2ac 10k8k or 9k9k",
         "bodyHash": "f2b3aaba56394996",
         "anchor": "general",
-        "startLine": 71,
-        "endLine": 71,
+        "startLine": 72,
+        "endLine": 72,
         "parent": "mania/beatmaps-only-use-4-10",
         "difficulties": []
       },
@@ -135,8 +155,8 @@
         "fingerprint": "if the beatmap includes any key counts above 10 or multiple key modes or playstyles each difficulty s name must denote its key mode or playstyle otherwise all difficulty names must not denote key modes or playstyles",
         "bodyHash": "a01580cd6d1a882a",
         "anchor": "general",
-        "startLine": 72,
-        "endLine": 72,
+        "startLine": 73,
+        "endLine": 73,
         "difficulties": []
       },
       "curation": {
@@ -155,8 +175,8 @@
         "fingerprint": "each non standard playstyle present in a beatmap must be denoted in the beatmap s tags",
         "bodyHash": "8a6b4e9b3e5cdb47",
         "anchor": "general",
-        "startLine": 73,
-        "endLine": 73,
+        "startLine": 74,
+        "endLine": 74,
         "difficulties": []
       },
       "curation": {
@@ -175,8 +195,8 @@
         "fingerprint": "difficulties using an n 1 playstyle must enable the use special style n 1 style for mania option under the advanced tab of the song setup window the beatmap must also include the n 1 tag",
         "bodyHash": "8f0b62734b5a6fdd",
         "anchor": "general",
-        "startLine": 74,
-        "endLine": 74,
+        "startLine": 75,
+        "endLine": 75,
         "difficulties": []
       },
       "curation": {
@@ -195,8 +215,8 @@
         "fingerprint": "every note should correlate to a sound present in the music",
         "bodyHash": "4cbc8d267cc866b6",
         "anchor": "general",
-        "startLine": 78,
-        "endLine": 81,
+        "startLine": 79,
+        "endLine": 82,
         "difficulties": []
       },
       "curation": {
@@ -204,23 +224,43 @@
       }
     },
     {
-      "id": "mania/long-notes-held-least-1",
+      "id": "mania/long-notes-held-least-28",
       "upstream": {
         "path": [
           "Overall",
           "General"
         ],
         "kind": "guideline",
-        "lead": "Long notes should be held for at least 1/12 of a beat.",
-        "fingerprint": "long notes should be held for at least 1 12 of a beat",
-        "bodyHash": "5e96cc65c0683293",
+        "lead": "Long notes should be held for at least 28 milliseconds.",
+        "fingerprint": "long notes should be held for at least 28 milliseconds",
+        "bodyHash": "7d4e8982b5108e34",
         "anchor": "general",
-        "startLine": 82,
-        "endLine": 82,
+        "startLine": 83,
+        "endLine": 83,
         "difficulties": []
       },
       "curation": {
-        "automation": "automatable"
+        "automation": "unknown"
+      }
+    },
+    {
+      "id": "mania/least-35-milliseconds-between-objects",
+      "upstream": {
+        "path": [
+          "Overall",
+          "General"
+        ],
+        "kind": "guideline",
+        "lead": "There should be at least 35 milliseconds between objects, and at least 24 milliseconds between the end of a long note and the next object on the same column.",
+        "fingerprint": "there should be at least 35 milliseconds between objects and at least 24 milliseconds between the end of a long note and the next object on the same column",
+        "bodyHash": "40c558fd70e3620d",
+        "anchor": "general",
+        "startLine": 84,
+        "endLine": 84,
+        "difficulties": []
+      },
+      "curation": {
+        "automation": "unknown"
       }
     },
     {
@@ -235,8 +275,8 @@
         "fingerprint": "avoid using storyboard sampled hitsounds with similar volume to hitsounds on notes",
         "bodyHash": "3e6f6b43c3c556de",
         "anchor": "general",
-        "startLine": 83,
-        "endLine": 83,
+        "startLine": 85,
+        "endLine": 85,
         "difficulties": []
       },
       "curation": {
@@ -255,8 +295,8 @@
         "fingerprint": "do not use keysounds without hitnormal support",
         "bodyHash": "ad97f904864a6489",
         "anchor": "general",
-        "startLine": 84,
-        "endLine": 84,
+        "startLine": 86,
+        "endLine": 86,
         "difficulties": []
       },
       "curation": {
@@ -275,8 +315,8 @@
         "fingerprint": "avoid using the same hitsound for multiple notes in a chord",
         "bodyHash": "93aca3a6013af1f6",
         "anchor": "general",
-        "startLine": 85,
-        "endLine": 85,
+        "startLine": 87,
+        "endLine": 87,
         "difficulties": []
       },
       "curation": {
@@ -295,8 +335,8 @@
         "fingerprint": "timing changes should have a unified scroll speed by adjusting slider velocity",
         "bodyHash": "218525d556ea4349",
         "anchor": "general",
-        "startLine": 86,
-        "endLine": 86,
+        "startLine": 88,
+        "endLine": 88,
         "difficulties": []
       },
       "curation": {
@@ -315,8 +355,8 @@
         "fingerprint": "slider velocity changes should follow the general intensity of the song",
         "bodyHash": "2b6cc692c675c945",
         "anchor": "general",
-        "startLine": 87,
-        "endLine": 87,
+        "startLine": 89,
+        "endLine": 89,
         "difficulties": []
       },
       "curation": {
@@ -335,8 +375,8 @@
         "fingerprint": "slider velocity changes should be snapped according to the song s beat structure",
         "bodyHash": "71e2930af76ea707",
         "anchor": "general",
-        "startLine": 88,
-        "endLine": 88,
+        "startLine": 90,
+        "endLine": 90,
         "difficulties": []
       },
       "curation": {
@@ -355,8 +395,8 @@
         "fingerprint": "avoid spamming short kiai time segments",
         "bodyHash": "1423b22ee0be3a1a",
         "anchor": "general",
-        "startLine": 89,
-        "endLine": 89,
+        "startLine": 91,
+        "endLine": 91,
         "difficulties": []
       },
       "curation": {
@@ -375,8 +415,8 @@
         "fingerprint": "breaks should only be used when a section of music is extremely calm or silent",
         "bodyHash": "7d37cef9e91fea8b",
         "anchor": "general",
-        "startLine": 90,
-        "endLine": 90,
+        "startLine": 92,
+        "endLine": 92,
         "difficulties": []
       },
       "curation": {
@@ -395,8 +435,8 @@
         "fingerprint": "if the drain time of any difficulty is",
         "bodyHash": "84edc04c9d30dd8e",
         "anchor": "spread",
-        "startLine": 96,
-        "endLine": 96,
+        "startLine": 98,
+        "endLine": 98,
         "intro": true,
         "difficulties": []
       },
@@ -416,8 +456,8 @@
         "fingerprint": "lower than 2 00 each key mode and playstyle must either include a difficulty at normal or lower or provide a proper spread containing at least 4 difficulties",
         "bodyHash": "9f9ed141fc2a6cac",
         "anchor": "spread",
-        "startLine": 97,
-        "endLine": 97,
+        "startLine": 99,
+        "endLine": 99,
         "parent": "mania/spread/drain-time-difficulty",
         "difficulties": []
       },
@@ -437,8 +477,8 @@
         "fingerprint": "between 2 00 and 2 45 each key mode and playstyle must either include a difficulty at hard or lower or provide a proper spread containing at least 3 difficulties",
         "bodyHash": "dac51ad7a4abebab",
         "anchor": "spread",
-        "startLine": 98,
-        "endLine": 98,
+        "startLine": 100,
+        "endLine": 100,
         "parent": "mania/spread/drain-time-difficulty",
         "difficulties": []
       },
@@ -458,8 +498,8 @@
         "fingerprint": "between 2 45 and 3 30 each key mode and playstyle must either include a difficulty at insane or lower or provide a proper spread containing at least 2 difficulties",
         "bodyHash": "22726f7af192d65e",
         "anchor": "spread",
-        "startLine": 99,
-        "endLine": 99,
+        "startLine": 101,
+        "endLine": 101,
         "parent": "mania/spread/drain-time-difficulty",
         "difficulties": []
       },
@@ -479,8 +519,8 @@
         "fingerprint": "slider velocity changes that alter the scrolling speed of the beatmap are disallowed",
         "bodyHash": "c244c0fe6a78c3ac",
         "anchor": "easy",
-        "startLine": 111,
-        "endLine": 111,
+        "startLine": 113,
+        "endLine": 113,
         "difficulties": [
           "easy"
         ]
@@ -501,8 +541,8 @@
         "fingerprint": "scroll normalisation must be done in beatmaps with variable bpm",
         "bodyHash": "b042d84d6d5a7aca",
         "anchor": "easy",
-        "startLine": 112,
-        "endLine": 112,
+        "startLine": 114,
+        "endLine": 114,
         "difficulties": [
           "easy"
         ]
@@ -523,8 +563,8 @@
         "fingerprint": "hp and od values should not be higher than 7",
         "bodyHash": "171db49d62fbd334",
         "anchor": "easy",
-        "startLine": 116,
-        "endLine": 116,
+        "startLine": 118,
+        "endLine": 118,
         "difficulties": [
           "easy"
         ]
@@ -545,8 +585,8 @@
         "fingerprint": "note snappings of consecutive 1 4 and higher should not be used",
         "bodyHash": "0e8c0b9aa95dbc29",
         "anchor": "easy",
-        "startLine": 117,
-        "endLine": 117,
+        "startLine": 119,
+        "endLine": 119,
         "difficulties": [
           "easy"
         ]
@@ -567,8 +607,8 @@
         "fingerprint": "long notes should be held for at least one beat",
         "bodyHash": "2d82bdfa301fe306",
         "anchor": "easy",
-        "startLine": 118,
-        "endLine": 118,
+        "startLine": 120,
+        "endLine": 120,
         "difficulties": [
           "easy"
         ]
@@ -589,8 +629,8 @@
         "fingerprint": "long note releases should be at least one beat apart from each other",
         "bodyHash": "f35b3e0d81fc1bab",
         "anchor": "easy",
-        "startLine": 119,
-        "endLine": 119,
+        "startLine": 121,
+        "endLine": 121,
         "difficulties": [
           "easy"
         ]
@@ -611,8 +651,8 @@
         "fingerprint": "objects should not be placed during a 1 1 long note s hold duration",
         "bodyHash": "df6a0804e96b6d71",
         "anchor": "easy",
-        "startLine": 120,
-        "endLine": 120,
+        "startLine": 122,
+        "endLine": 122,
         "difficulties": [
           "easy"
         ]
@@ -633,8 +673,8 @@
         "fingerprint": "note density should consist of mostly 1 1 occasional 1 2 or slower rhythms",
         "bodyHash": "2ed20d6637b6d3fe",
         "anchor": "easy",
-        "startLine": 121,
-        "endLine": 121,
+        "startLine": 123,
+        "endLine": 123,
         "difficulties": [
           "easy"
         ]
@@ -655,8 +695,8 @@
         "fingerprint": "avoid using more than 5 consecutive 1 2 notes",
         "bodyHash": "97117947293b7db6",
         "anchor": "easy",
-        "startLine": 122,
-        "endLine": 122,
+        "startLine": 124,
+        "endLine": 124,
         "difficulties": [
           "easy"
         ]
@@ -677,8 +717,8 @@
         "fingerprint": "avoid using chords during consecutive 1 2 note patterns",
         "bodyHash": "5af1861b9e5ec0bf",
         "anchor": "easy",
-        "startLine": 123,
-        "endLine": 123,
+        "startLine": 125,
+        "endLine": 125,
         "difficulties": [
           "easy"
         ]
@@ -699,8 +739,8 @@
         "fingerprint": "avoid chords with more than 2 notes",
         "bodyHash": "f6bdfd44d6cd6da9",
         "anchor": "easy",
-        "startLine": 124,
-        "endLine": 124,
+        "startLine": 126,
+        "endLine": 126,
         "difficulties": [
           "easy"
         ]
@@ -721,8 +761,8 @@
         "fingerprint": "slider velocity changes that alter the scrolling speed of the beatmap are disallowed",
         "bodyHash": "c244c0fe6a78c3ac",
         "anchor": "normal",
-        "startLine": 132,
-        "endLine": 132,
+        "startLine": 134,
+        "endLine": 134,
         "difficulties": [
           "normal"
         ]
@@ -743,8 +783,8 @@
         "fingerprint": "scroll normalisation must be done in beatmaps with variable bpm",
         "bodyHash": "b042d84d6d5a7aca",
         "anchor": "normal",
-        "startLine": 133,
-        "endLine": 133,
+        "startLine": 135,
+        "endLine": 135,
         "difficulties": [
           "normal"
         ]
@@ -765,8 +805,8 @@
         "fingerprint": "hp and od values should not be higher than 7 5",
         "bodyHash": "834c831336557e8d",
         "anchor": "normal",
-        "startLine": 137,
-        "endLine": 137,
+        "startLine": 139,
+        "endLine": 139,
         "difficulties": [
           "normal"
         ]
@@ -787,8 +827,8 @@
         "fingerprint": "note snappings of consecutive 1 6 and above should not be used",
         "bodyHash": "afe84b1c882cd965",
         "anchor": "normal",
-        "startLine": 138,
-        "endLine": 138,
+        "startLine": 140,
+        "endLine": 140,
         "difficulties": [
           "normal"
         ]
@@ -809,8 +849,8 @@
         "fingerprint": "long notes should be held for at least 1 2 of a beat",
         "bodyHash": "56eacc1cbd0ad8b5",
         "anchor": "normal",
-        "startLine": 139,
-        "endLine": 139,
+        "startLine": 141,
+        "endLine": 141,
         "difficulties": [
           "normal"
         ]
@@ -831,8 +871,8 @@
         "fingerprint": "long note releases should be at least 1 2 of a beat apart from each other",
         "bodyHash": "dc6612f0938fb3e9",
         "anchor": "normal",
-        "startLine": 140,
-        "endLine": 140,
+        "startLine": 142,
+        "endLine": 142,
         "difficulties": [
           "normal"
         ]
@@ -853,8 +893,8 @@
         "fingerprint": "objects should not be placed during a 1 2 long note s hold duration",
         "bodyHash": "c60fe202ec48624d",
         "anchor": "normal",
-        "startLine": 141,
-        "endLine": 141,
+        "startLine": 143,
+        "endLine": 143,
         "difficulties": [
           "normal"
         ]
@@ -875,8 +915,8 @@
         "fingerprint": "avoid rhythms faster than 1 2 during a 1 1 long note s hold duration",
         "bodyHash": "904bbfba7e38d650",
         "anchor": "normal",
-        "startLine": 142,
-        "endLine": 142,
+        "startLine": 144,
+        "endLine": 144,
         "difficulties": [
           "normal"
         ]
@@ -897,8 +937,8 @@
         "fingerprint": "avoid using any form of 1 4 shield pattern",
         "bodyHash": "454c6bca3e28605b",
         "anchor": "normal",
-        "startLine": 143,
-        "endLine": 143,
+        "startLine": 145,
+        "endLine": 145,
         "difficulties": [
           "normal"
         ]
@@ -919,8 +959,8 @@
         "fingerprint": "note density should consist of mostly 1 1 and 1 2 occasional 1 4 or slower rhythms",
         "bodyHash": "b3a9535f32aa7bfa",
         "anchor": "normal",
-        "startLine": 144,
-        "endLine": 144,
+        "startLine": 146,
+        "endLine": 146,
         "difficulties": [
           "normal"
         ]
@@ -941,8 +981,8 @@
         "fingerprint": "avoid using more than 5 consecutive 1 4 notes",
         "bodyHash": "519819ce244c664a",
         "anchor": "normal",
-        "startLine": 145,
-        "endLine": 145,
+        "startLine": 147,
+        "endLine": 147,
         "difficulties": [
           "normal"
         ]
@@ -963,8 +1003,8 @@
         "fingerprint": "long streams of 1 2 notes should include at minimum a 1 1 pause where natural to implement after every musical phrase as these can become too physically demanding for players at this level",
         "bodyHash": "67af680f7814a185",
         "anchor": "normal",
-        "startLine": 146,
-        "endLine": 146,
+        "startLine": 148,
+        "endLine": 148,
         "difficulties": [
           "normal"
         ]
@@ -985,8 +1025,8 @@
         "fingerprint": "avoid using chords during consecutive 1 4 note patterns",
         "bodyHash": "1df19f84f16f3ba9",
         "anchor": "normal",
-        "startLine": 147,
-        "endLine": 147,
+        "startLine": 149,
+        "endLine": 149,
         "difficulties": [
           "normal"
         ]
@@ -1007,8 +1047,8 @@
         "fingerprint": "avoid anchors consisting of three or more notes",
         "bodyHash": "1838d1bf18a094ed",
         "anchor": "normal",
-        "startLine": 148,
-        "endLine": 148,
+        "startLine": 150,
+        "endLine": 150,
         "difficulties": [
           "normal"
         ]
@@ -1029,8 +1069,8 @@
         "fingerprint": "avoid using 1 4 minijacks or other jack patterns",
         "bodyHash": "6b04481d2e476159",
         "anchor": "normal",
-        "startLine": 149,
-        "endLine": 149,
+        "startLine": 151,
+        "endLine": 151,
         "difficulties": [
           "normal"
         ]
@@ -1051,8 +1091,8 @@
         "fingerprint": "manipulating slider velocity is discouraged",
         "bodyHash": "2055bd4bc361d452",
         "anchor": "normal",
-        "startLine": 150,
-        "endLine": 150,
+        "startLine": 152,
+        "endLine": 152,
         "difficulties": [
           "normal"
         ]
@@ -1073,8 +1113,8 @@
         "fingerprint": "long term slider velocity changes should be between 0 90x and 1 05x",
         "bodyHash": "b3d5043d640e8b3a",
         "anchor": "normal",
-        "startLine": 151,
-        "endLine": 151,
+        "startLine": 153,
+        "endLine": 153,
         "difficulties": [
           "normal"
         ]
@@ -1095,8 +1135,8 @@
         "fingerprint": "avoid chords with more than 2 notes",
         "bodyHash": "bd3bfe747e17d007",
         "anchor": "normal",
-        "startLine": 155,
-        "endLine": 155,
+        "startLine": 157,
+        "endLine": 157,
         "difficulties": [
           "normal"
         ]
@@ -1117,8 +1157,8 @@
         "fingerprint": "avoid chords with more than 3 notes",
         "bodyHash": "cd7a1387a3b073c6",
         "anchor": "normal",
-        "startLine": 159,
-        "endLine": 159,
+        "startLine": 161,
+        "endLine": 161,
         "difficulties": [
           "normal"
         ]
@@ -1139,8 +1179,8 @@
         "fingerprint": "avoid 1 4 bracket patterns",
         "bodyHash": "d9db6474de3d1b2e",
         "anchor": "normal",
-        "startLine": 160,
-        "endLine": 160,
+        "startLine": 162,
+        "endLine": 162,
         "difficulties": [
           "normal"
         ]
@@ -1161,8 +1201,8 @@
         "fingerprint": "long notes played with adjacent keys that are held simultaneously should be released at the same time",
         "bodyHash": "6a12ff38fafd7395",
         "anchor": "normal",
-        "startLine": 161,
-        "endLine": 161,
+        "startLine": 163,
+        "endLine": 163,
         "difficulties": [
           "normal"
         ]
@@ -1183,8 +1223,8 @@
         "fingerprint": "hp and od values should not be higher than 8",
         "bodyHash": "264a746835602459",
         "anchor": "hard",
-        "startLine": 167,
-        "endLine": 167,
+        "startLine": 169,
+        "endLine": 169,
         "difficulties": [
           "hard"
         ]
@@ -1205,8 +1245,8 @@
         "fingerprint": "note snappings of consecutive 1 8 and higher should not be used",
         "bodyHash": "ea61e2082aebcf04",
         "anchor": "hard",
-        "startLine": 168,
-        "endLine": 168,
+        "startLine": 170,
+        "endLine": 170,
         "difficulties": [
           "hard"
         ]
@@ -1227,8 +1267,8 @@
         "fingerprint": "long streams of 1 4 notes should include at minimum a 1 2 pause where natural to implement after every musical phrase",
         "bodyHash": "f07096ec62dddb25",
         "anchor": "hard",
-        "startLine": 169,
-        "endLine": 169,
+        "startLine": 171,
+        "endLine": 171,
         "difficulties": [
           "hard"
         ]
@@ -1249,8 +1289,8 @@
         "fingerprint": "chords within 1 4 streams should be at least 1 1 beat apart from each other",
         "bodyHash": "8e46b7ac710e1af2",
         "anchor": "hard",
-        "startLine": 170,
-        "endLine": 170,
+        "startLine": 172,
+        "endLine": 172,
         "difficulties": [
           "hard"
         ]
@@ -1271,8 +1311,8 @@
         "fingerprint": "avoid using chords in the middle of 1 6 streams",
         "bodyHash": "605410676ba16ead",
         "anchor": "hard",
-        "startLine": 171,
-        "endLine": 171,
+        "startLine": 173,
+        "endLine": 173,
         "difficulties": [
           "hard"
         ]
@@ -1293,8 +1333,8 @@
         "fingerprint": "avoid anchors consisting of five or more notes",
         "bodyHash": "601e3110ea4ff915",
         "anchor": "hard",
-        "startLine": 172,
-        "endLine": 172,
+        "startLine": 174,
+        "endLine": 174,
         "difficulties": [
           "hard"
         ]
@@ -1315,8 +1355,8 @@
         "fingerprint": "1 4 jack usage is discouraged",
         "bodyHash": "33413980422c4c59",
         "anchor": "hard",
-        "startLine": 173,
-        "endLine": 173,
+        "startLine": 175,
+        "endLine": 175,
         "difficulties": [
           "hard"
         ]
@@ -1337,8 +1377,8 @@
         "fingerprint": "avoid using more than 9 consecutive notes in a trill",
         "bodyHash": "c9ba7fab4bdd7c05",
         "anchor": "hard",
-        "startLine": 174,
-        "endLine": 174,
+        "startLine": 176,
+        "endLine": 176,
         "difficulties": [
           "hard"
         ]
@@ -1359,8 +1399,8 @@
         "fingerprint": "long notes should be held for at least 1 4 of a beat",
         "bodyHash": "19c639c8d21cabe1",
         "anchor": "hard",
-        "startLine": 175,
-        "endLine": 175,
+        "startLine": 177,
+        "endLine": 177,
         "difficulties": [
           "hard"
         ]
@@ -1381,8 +1421,8 @@
         "fingerprint": "objects directly after short term slider velocity changes should appear at the beatmap s normal scroll speed",
         "bodyHash": "f465feacbb5a1ba8",
         "anchor": "hard",
-        "startLine": 176,
-        "endLine": 176,
+        "startLine": 178,
+        "endLine": 178,
         "difficulties": [
           "hard"
         ]
@@ -1403,8 +1443,8 @@
         "fingerprint": "long term slider velocity changes should be between 0 8x and 1 10x",
         "bodyHash": "7c739937415a9ba6",
         "anchor": "hard",
-        "startLine": 177,
-        "endLine": 177,
+        "startLine": 179,
+        "endLine": 179,
         "difficulties": [
           "hard"
         ]
@@ -1425,8 +1465,8 @@
         "fingerprint": "slider velocity gimmicks should be reactable within 1 2 of a beat or more",
         "bodyHash": "a1a7e3a0af0bb2b2",
         "anchor": "hard",
-        "startLine": 178,
-        "endLine": 178,
+        "startLine": 180,
+        "endLine": 180,
         "difficulties": [
           "hard"
         ]
@@ -1447,8 +1487,8 @@
         "fingerprint": "avoid chords with more than 3 notes",
         "bodyHash": "332b9b82482f1d60",
         "anchor": "hard",
-        "startLine": 182,
-        "endLine": 182,
+        "startLine": 184,
+        "endLine": 184,
         "difficulties": [
           "hard"
         ]
@@ -1469,8 +1509,8 @@
         "fingerprint": "avoid chords with more than 4 notes",
         "bodyHash": "e3b6d758d2e85d8d",
         "anchor": "hard",
-        "startLine": 186,
-        "endLine": 186,
+        "startLine": 188,
+        "endLine": 188,
         "difficulties": [
           "hard"
         ]
@@ -1491,8 +1531,8 @@
         "fingerprint": "occasional hands can be used in streams so long as they are separated by at least one measure 4 beats",
         "bodyHash": "75c8e41f82567b5a",
         "anchor": "hard",
-        "startLine": 187,
-        "endLine": 187,
+        "startLine": 189,
+        "endLine": 189,
         "difficulties": [
           "hard"
         ]
@@ -1513,8 +1553,8 @@
         "fingerprint": "in the middle of a long chordstream chords should be at least 1 1 beat apart from each other",
         "bodyHash": "b33c4958baaef205",
         "anchor": "hard",
-        "startLine": 188,
-        "endLine": 188,
+        "startLine": 190,
+        "endLine": 190,
         "difficulties": [
           "hard"
         ]
@@ -1535,8 +1575,8 @@
         "fingerprint": "avoid unjustified spikes in difficulty",
         "bodyHash": "8a57481e41bb5e32",
         "anchor": "insane",
-        "startLine": 194,
-        "endLine": 194,
+        "startLine": 196,
+        "endLine": 196,
         "difficulties": [
           "insane"
         ]
@@ -1557,8 +1597,8 @@
         "fingerprint": "avoid using split rolls or any kind of complicated 1 8 streams lasting longer than 4 beats",
         "bodyHash": "221a462efa1f1af2",
         "anchor": "insane",
-        "startLine": 195,
-        "endLine": 195,
+        "startLine": 197,
+        "endLine": 197,
         "difficulties": [
           "insane"
         ]
@@ -1579,8 +1619,8 @@
         "fingerprint": "avoid using 1 6 or higher snap long note streams",
         "bodyHash": "a8fb8f2d48ee9d8a",
         "anchor": "insane",
-        "startLine": 196,
-        "endLine": 196,
+        "startLine": 198,
+        "endLine": 198,
         "difficulties": [
           "insane"
         ]
@@ -1601,8 +1641,8 @@
         "fingerprint": "long term slider velocity changes should be between 0 70x and 1 10x",
         "bodyHash": "60d0ee7a0b13453e",
         "anchor": "insane",
-        "startLine": 197,
-        "endLine": 197,
+        "startLine": 199,
+        "endLine": 199,
         "difficulties": [
           "insane"
         ]
@@ -1623,8 +1663,8 @@
         "fingerprint": "slider velocity gimmicks should be reactable within 1 4 of a beat or more when unnormalised and 1 2 of a beat or more when normalised",
         "bodyHash": "7f610dbfe569bd57",
         "anchor": "insane",
-        "startLine": 198,
-        "endLine": 198,
+        "startLine": 200,
+        "endLine": 200,
         "difficulties": [
           "insane"
         ]
@@ -1645,8 +1685,8 @@
         "fingerprint": "avoid using chords in the middle of 1 8 streams",
         "bodyHash": "28ffab23d51cc135",
         "anchor": "insane",
-        "startLine": 202,
-        "endLine": 202,
+        "startLine": 204,
+        "endLine": 204,
         "difficulties": [
           "insane"
         ]
@@ -1667,8 +1707,8 @@
         "fingerprint": "using split jumptrills for 2 beats that leads to a hand is discouraged",
         "bodyHash": "a6a5e4d97278eb7d",
         "anchor": "insane",
-        "startLine": 203,
-        "endLine": 203,
+        "startLine": 205,
+        "endLine": 205,
         "difficulties": [
           "insane"
         ]
@@ -1689,8 +1729,8 @@
         "fingerprint": "avoid using more than 9 note split jumptrills",
         "bodyHash": "c6b62e838457660a",
         "anchor": "insane",
-        "startLine": 204,
-        "endLine": 204,
+        "startLine": 206,
+        "endLine": 206,
         "difficulties": [
           "insane"
         ]
@@ -1711,8 +1751,8 @@
         "fingerprint": "avoid using 1 4 jacks with 3 notes in the middle of chordstream",
         "bodyHash": "8c5597ab8f62fa33",
         "anchor": "insane",
-        "startLine": 208,
-        "endLine": 208,
+        "startLine": 210,
+        "endLine": 210,
         "difficulties": [
           "insane"
         ]
@@ -1733,8 +1773,8 @@
         "fingerprint": "in the middle of a long chordstream avoid exceeding an average of 7 notes per beat",
         "bodyHash": "74fbd9d1a1a624ac",
         "anchor": "insane",
-        "startLine": 209,
-        "endLine": 209,
+        "startLine": 211,
+        "endLine": 211,
         "difficulties": [
           "insane"
         ]
@@ -1755,8 +1795,8 @@
         "fingerprint": "bracket streams should be used sparingly",
         "bodyHash": "cb40d958bca90e84",
         "anchor": "insane",
-        "startLine": 210,
-        "endLine": 210,
+        "startLine": 212,
+        "endLine": 212,
         "difficulties": [
           "insane"
         ]
@@ -1777,8 +1817,8 @@
         "fingerprint": "avoid unjustified spikes in difficulty",
         "bodyHash": "8a57481e41bb5e32",
         "anchor": "expert",
-        "startLine": 216,
-        "endLine": 216,
+        "startLine": 218,
+        "endLine": 218,
         "difficulties": [
           "expert",
           "ultra"
@@ -1800,8 +1840,8 @@
         "fingerprint": "long term slider velocity changes should be between 0 60x and 1 10x",
         "bodyHash": "529d20f9f872354d",
         "anchor": "expert",
-        "startLine": 217,
-        "endLine": 217,
+        "startLine": 219,
+        "endLine": 219,
         "difficulties": [
           "expert",
           "ultra"
@@ -1810,6 +1850,27 @@
       "curation": {
         "automation": "automatable"
       }
+    },
+    {
+      "id": "mania/long-notes-held-least-1",
+      "upstream": {
+        "path": [
+          "Overall",
+          "General"
+        ],
+        "kind": "guideline",
+        "lead": "Long notes should be held for at least 1/12 of a beat.",
+        "fingerprint": "long notes should be held for at least 1 12 of a beat",
+        "bodyHash": "5e96cc65c0683293",
+        "anchor": "general",
+        "startLine": 82,
+        "endLine": 82,
+        "difficulties": []
+      },
+      "curation": {
+        "automation": "automatable"
+      },
+      "retiredAt": "f3f0c8c2addafde694154d0582342140490aeaea"
     }
   ]
 }
