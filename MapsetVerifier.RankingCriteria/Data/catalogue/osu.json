@@ -1,6 +1,6 @@
 {
   "page": "osu",
-  "commit": "d70f1fe4fa2443a114d7e17be144d8900247fca4",
+  "commit": "f3f0c8c2addafde694154d0582342140490aeaea",
   "statements": [
     {
       "id": "osu/hit-objects-never-off-screen",
