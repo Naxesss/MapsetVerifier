@@ -1,6 +1,6 @@
 {
   "page": "osu",
-  "commit": "d70f1fe4fa2443a114d7e17be144d8900247fca4",
+  "commit": "ea51c15b1c68f3da70d28e1d1c304bf8815e220e",
   "statements": [
     {
       "id": "osu/hit-objects-never-off-screen",
@@ -270,9 +270,9 @@
           "Spread"
         ],
         "kind": "rule",
-        "lead": "If the drain time of each difficulty is...",
-        "fingerprint": "if the drain time of each difficulty is",
-        "bodyHash": "3368dc282d4c1a0e",
+        "lead": "If the drain time of any difficulty is...",
+        "fingerprint": "if the drain time of any difficulty is",
+        "bodyHash": "84edc04c9d30dd8e",
         "anchor": "spread",
         "startLine": 38,
         "endLine": 38,
@@ -281,6 +281,11 @@
       },
       "curation": {
         "automation": "unknown"
+      },
+      "lastReview": {
+        "commit": "d70f1fe4fa2443a114d7e17be144d8900247fca4",
+        "bodyHash": "3368dc282d4c1a0e",
+        "kind": "rule"
       }
     },
     {
