@@ -54,9 +54,9 @@ namespace MapsetVerifier.Checks.Taiko.Design
                     
                     In addition, horizontal (X axis) offset is very rare and often leaves black gaps in the playfield, so it should be double-checked when present.
 
-                    Vertical offset also can't be too high, as it will cause a gap under the playfield. The limit changes depending on the aspect ratio, for example:
-                    - 16:9: 115
-                    - 4:3: 200
+                    Vertical offset also can't be too high, as it will cause a gap under the playfield. The highest safe value depends on the aspect ratio, for example:
+                    - 16:9: 114
+                    - 4:3: 199
 
                     A negative offset gaps from the other side. -136 is still safe for 16:9 and -215 is still safe for 4:3; the next step past either of those leaves a gap.
 
@@ -97,10 +97,10 @@ namespace MapsetVerifier.Checks.Taiko.Design
                     YOffset,
                     new IssueTemplate(
                         Issue.Level.Warning,
-                        "\"{0}\"'s vertical offset ({1}) may cause a gap under the playfield. Consider using a value below {2}.",
+                        "\"{0}\"'s vertical offset ({1}) may cause a gap under the playfield. Consider using {2} or lower.",
                         "Filename",
                         "Vertical offset",
-                        "Limit"
+                        "Safe limit"
                     )
                         .WithCause(
                             "Vertical offset is high enough that the background no longer covers the playfield for its aspect ratio."
@@ -111,10 +111,10 @@ namespace MapsetVerifier.Checks.Taiko.Design
                     YOffsetLow,
                     new IssueTemplate(
                         Issue.Level.Warning,
-                        "\"{0}\"'s vertical offset ({1}) may cause a gap below the background. Consider using a value above {2}.",
+                        "\"{0}\"'s vertical offset ({1}) may cause a gap below the background. Consider using {2} or higher.",
                         "Filename",
                         "Vertical offset",
-                        "Limit"
+                        "Safe limit"
                     )
                         .WithCause(
                             "Vertical offset is low enough that the background no longer covers the bottom of the screen for its aspect ratio."
@@ -174,7 +174,7 @@ namespace MapsetVerifier.Checks.Taiko.Design
                                     beatmap,
                                     path,
                                     castOffset.Y,
-                                    limit.ToString(CultureInfo.InvariantCulture)
+                                    (limit - 1).ToString(CultureInfo.InvariantCulture)
                                 );
                             }
                         }
@@ -188,7 +188,7 @@ namespace MapsetVerifier.Checks.Taiko.Design
                                     beatmap,
                                     path,
                                     castOffset.Y,
-                                    (limit - 1).ToString(CultureInfo.InvariantCulture)
+                                    limit.ToString(CultureInfo.InvariantCulture)
                                 );
                             }
                         }
