@@ -129,7 +129,7 @@ export function BeatmapReparseProvider({ children }: { children: ReactNode }) {
     () => [['F5', () => void triggerReparse(), { preventDefault: true }]],
     [triggerReparse]
   );
-  useHotkeys(f5Hotkeys);
+  useHotkeys(f5Hotkeys, [], true);
 
   const value = useMemo(
     () => ({ registerReparse, triggerReparse }),
