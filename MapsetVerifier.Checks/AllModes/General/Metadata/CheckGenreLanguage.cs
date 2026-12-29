@@ -61,7 +61,7 @@ namespace MapsetVerifier.Checks.AllModes.General.Metadata
             ["Norwegian"],
             ["Finnish"],
             ["Danish"],
-            ["Latvia"],
+            ["Latvian"],
             ["Lithuanian"],
             ["Estonian"],
             ["Punjabi"],
