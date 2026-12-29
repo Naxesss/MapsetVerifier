@@ -72,18 +72,21 @@ export function useDifficultyOverride({
 
   // With remembering on, every finished check run (another mapset, a refresh, coming back to the
   // page) starts over from the remembered levels: they show as pending right away, and the effect
-  // below re-runs them. With it off, the key stays null and nothing is restored.
-  const restoreKey =
-    persist && beatmapFolderPath ? `${checksUpdatedAt}:${beatmapFolderPath}` : null;
+  // below re-runs them. With it off, switching mapsets only clears the chosen levels, so they don't
+  // carry over to a difficulty with the same name.
+  const restoreKey = beatmapFolderPath
+    ? `${persist ? checksUpdatedAt : 'off'}:${beatmapFolderPath}`
+    : null;
   const [restore, setRestore] = React.useState<{
     key: string | null;
     levels: Record<string, string>;
   }>({ key: null, levels: {} });
 
   if (restoreKey !== restore.key) {
-    const saved = beatmapFolderPath
-      ? settings.savedDifficultyOverrides[beatmapFolderPath]
-      : undefined;
+    const saved =
+      persist && beatmapFolderPath
+        ? settings.savedDifficultyOverrides[beatmapFolderPath]
+        : undefined;
     const levels = Object.fromEntries(
       Object.entries(saved ?? {}).filter(([name]) => difficulties?.some((d) => d.category === name))
     );
