@@ -132,6 +132,31 @@ const PluginManager: React.FC<PluginManagerProps> = ({ opened }) => {
 
   return (
     <Stack gap="sm">
+      <Alert
+        icon={<IconAlertTriangle />}
+        title="Only install plugins from sources you trust"
+        color="red"
+        variant="light"
+      >
+        <Stack gap="xs">
+          <Text size="sm">
+            Custom checks run inside the Mapset Verifier backend with the same privileges as the app
+            itself. There is no sandbox, and plugins are not verified. A malicious plugin can:
+          </Text>
+          <List size="sm">
+            <List.Item>Read, modify, or delete files on your computer</List.Item>
+            <List.Item>Run arbitrary code</List.Item>
+            <List.Item>
+              Access beatmap folders, app data, logs, and anything else the backend can reach
+            </List.Item>
+          </List>
+          <Text size="sm">
+            Do not install random DLLs from Discord links, forum posts, or unknown GitHub repos.
+            Prefer plugins you built yourself from source, or ones from maintainers you already
+            trust.
+          </Text>
+        </Stack>
+      </Alert>
       <Alert icon={<IconInfoCircle />} title="Installing plugins" color="blue" variant="light">
         <List size="sm" type="ordered">
           <List.Item>Download the DLL of the plugin you want to use.</List.Item>
