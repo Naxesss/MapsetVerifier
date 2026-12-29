@@ -2,6 +2,7 @@ import { ActionIcon, Box, Group, Paper, Select, Stack, Text, Tooltip } from '@ma
 import {
   IconBell,
   IconBellOff,
+  IconCheck,
   IconChevronLeft,
   IconChevronRight,
   IconX,
@@ -15,7 +16,9 @@ import HitsoundWindowRow from './HitsoundWindowRow.tsx';
 import { useBeatmap } from '../../../../../context/BeatmapContext.tsx';
 import { useSettings } from '../../../../../context/SettingsContext.tsx';
 import { withAlpha } from '../../../../../utils/color.ts';
+import { getModeAccentColor, normalizeMode } from '../../../../../utils/gameMode';
 import { CardTitle } from '../../../../common/Headings.tsx';
+import GameModeIcon from '../../../../icons/GameModeIcon.tsx';
 import { useMetadataAnalysis } from '../../../metadata/hooks/useMetadataAnalysis.ts';
 import { HITSOUND_ROW_HEIGHT, LABEL_WIDTH } from '../../constants.ts';
 import {
@@ -62,6 +65,7 @@ import {
 import { WebAudioSong } from '../../webAudioSong.ts';
 import TimelineDock from '../TimelineDock.tsx';
 import TimelinePlaybackGuard from '../TimelinePlaybackGuard.tsx';
+import type { ObjectsOverviewDifficulty } from '../../../../../Types';
 import type { HitsoundRowComparison } from '../../hitsoundComparison.ts';
 import type { Playhead } from '../../playhead.ts';
 
@@ -104,6 +108,23 @@ function useScrollAreaSize(
   }, [contentRef, scrollRef]);
 
   return size;
+}
+
+function DifficultyIcon({ difficulty }: { difficulty: ObjectsOverviewDifficulty | undefined }) {
+  if (!difficulty) {
+    return null;
+  }
+
+  const mode = normalizeMode(difficulty.mode);
+  return (
+    <GameModeIcon
+      mode={mode}
+      size={16}
+      starRating={difficulty.starRating}
+      color={getModeAccentColor(mode)}
+      style={{ flexShrink: 0 }}
+    />
+  );
 }
 
 function DifferenceStepper({
@@ -478,6 +499,12 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
     [orderedDifficulties]
   );
 
+  const difficultyByKey = useMemo(
+    () =>
+      new Map(orderedDifficulties.map((difficulty) => [getDifficultyKey(difficulty), difficulty])),
+    [orderedDifficulties]
+  );
+
   const canCompare = orderedDifficulties.length > 1;
   const differenceTimes = compare?.differenceTimes ?? EMPTY_TIMES;
   // From the picked hit, or else from the cursor, to the next or previous one that differs.
@@ -538,16 +565,25 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
           {/* With one difficulty in this mode there is nothing to compare. */}
           {canCompare && (
             <>
+              <Text size="xs" c="dimmed" style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                Compare with
+              </Text>
               <Select
                 aria-label="Compare with"
                 size="xs"
-                w={270}
+                w={210}
                 leftSection={
-                  <Text size="xs" c="dimmed" pl={8}>
-                    Compare with
-                  </Text>
+                  <DifficultyIcon difficulty={difficultyByKey.get(compare?.compareKey ?? '')} />
                 }
-                leftSectionWidth={96}
+                renderOption={({ option, checked }) => (
+                  <Group gap="xs" wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
+                    <DifficultyIcon difficulty={difficultyByKey.get(option.value)} />
+                    <Text size="xs" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                      {option.label}
+                    </Text>
+                    {checked && <IconCheck size={14} style={{ flexShrink: 0 }} />}
+                  </Group>
+                )}
                 data={compareOptions}
                 value={compare?.compareKey ?? null}
                 allowDeselect={false}
