@@ -679,7 +679,7 @@ public static class BeatmapAnalysisService
         {
             foreach (var edgeTime in hitObject.GetEdgeTimes())
             {
-                if (hitObject is Spinner || !hasTiming)
+                if (!hasTiming)
                 {
                     continue;
                 }
