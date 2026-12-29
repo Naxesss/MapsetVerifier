@@ -1,4 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import {
+  TIMELINE_SCROLL_TICK_STEP_OPTIONS,
+  type TimelineScrollTickStep,
+} from '../components/overview/objects/constants.ts';
 import { parseTimelineThemeVariant } from '../components/overview/objects/timelineTheme/selection.ts';
 import { BACKEND_BASE_URL } from '../Constants.ts';
 import { DEFAULT_UI_FONT_FAMILY, parseUiFontFamily, type UiFontFamily } from '../theme/fonts';
@@ -63,6 +67,10 @@ export type Settings = {
   /** Volume of the song played along the Objects timeline, in percent. */
   timelineAudioVolume: number;
   timelineAudioPlayback: boolean;
+  /** Whether the Hitsounds window plays the song without its hitsounds. */
+  timelineHitsoundsMuted: boolean;
+  /** How many timing ticks Shift + scroll moves along the Objects timeline. */
+  timelineScrollTickStep: TimelineScrollTickStep;
   /** When enabled, switching mapsets navigates to the checks tab. */
   goToChecksOnMapsetSwitch: boolean;
   /** Show "what changed since last check run" on the checks tab. */
@@ -114,6 +122,8 @@ const defaultSettings: Settings = {
   timelineThemeVariant: 'default',
   timelineAudioVolume: 25,
   timelineAudioPlayback: true,
+  timelineHitsoundsMuted: false,
+  timelineScrollTickStep: 8,
   goToChecksOnMapsetSwitch: true,
   showCheckRunDelta: true,
   checkRunDeltaShowUnchanged: false,
@@ -198,6 +208,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
           ? loaded.bookmarkedFolders
           : defaultSettings.bookmarkedFolders,
         beatmapViewMode,
+        timelineHitsoundsMuted: loaded?.timelineHitsoundsMuted === true,
         beatmapLookupMode: loaded?.beatmapLookupMode === 'lazer' ? 'lazer' : 'stable',
         timestampOpenTarget: parseTimestampOpenTarget(loaded?.timestampOpenTarget),
         timestampOpenStablePath:
@@ -216,6 +227,11 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         uiZoomPercent: parseUiZoomPercent(loaded?.uiZoomPercent),
         clockFormat: parseClockFormat(loaded?.clockFormat),
         timelineThemeVariant: parseTimelineThemeVariant(loaded?.timelineThemeVariant ?? null),
+        timelineScrollTickStep: TIMELINE_SCROLL_TICK_STEP_OPTIONS.includes(
+          loaded?.timelineScrollTickStep
+        )
+          ? loaded.timelineScrollTickStep
+          : defaultSettings.timelineScrollTickStep,
       });
 
       const savedSongFolder =

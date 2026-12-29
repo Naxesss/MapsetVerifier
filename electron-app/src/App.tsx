@@ -5,6 +5,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import BackendGate from './components/backend/BackendGate.tsx';
 import BeatmapSelectionNavigator from './components/beatmaps/BeatmapSelectionNavigator.tsx';
 import ErrorBoundary from './components/common/ErrorBoundary.tsx';
+import FrameMeter from './components/common/FrameMeter.tsx';
 import { PageSkeleton } from './components/common/LoadingSkeletons.tsx';
 import MapsetFrame from './components/common/MapsetFrame.tsx';
 import RouteErrorBoundary from './components/common/RouteErrorBoundary.tsx';
@@ -107,6 +108,8 @@ function AppContent() {
   return (
     <MantineProvider defaultColorScheme="dark" theme={theme} cssVariablesResolver={cssVarResolver}>
       <Notifications position="top-center" zIndex={Z_INDEX.notifications} />
+      {/* Left out of release builds entirely. */}
+      {import.meta.env.DEV && <FrameMeter />}
       <ErrorBoundary title="The app encountered an error">
         <WindowBar />
         <UpdaterProvider>

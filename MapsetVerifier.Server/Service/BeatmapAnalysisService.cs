@@ -577,7 +577,9 @@ public static class BeatmapAnalysisService
                 minTimes.Add(beatmap.TimingLines.Min(timingLine => timingLine.Offset));
         }
 
-        return minTimes.Count == 0 ? 0 : minTimes.Min() - TimelineMarginMs;
+        // Starts with the song, as nothing plays before it. Only a difficulty with something before
+        // that (a timing line with a negative offset) starts it earlier, right at that point.
+        return minTimes.Count == 0 ? 0 : Math.Min(0, minTimes.Min());
     }
 
     private static double GetTimelineEndTime(BeatmapSet beatmapSet)
@@ -630,6 +632,7 @@ public static class BeatmapAnalysisService
             .ToList();
 
         var hitsoundGapPeriods = BuildHitsoundGapPeriods(beatmap);
+        var hitsoundSections = BuildHitsoundSections(beatmap, globalEndTimeMs);
 
         var timingSegments = beatmap
             .TimingLines.OfType<UninheritedLine>()
@@ -719,6 +722,7 @@ public static class BeatmapAnalysisService
             UnsnappedEdgeTimesMs = unsnappedEdgeTimes,
             TimelineSamples = timelineSamples,
             HitsoundGapPeriods = hitsoundGapPeriods,
+            HitsoundSections = hitsoundSections,
             Snappings = Beatmap
                 .SnapDivisors.Select(divisor => new ObjectsSnappingBucket
                 {
@@ -1068,17 +1072,68 @@ public static class BeatmapAnalysisService
         return hitSound.ToString();
     }
 
+    private static List<ObjectsHitsoundSection> BuildHitsoundSections(
+        Beatmap beatmap,
+        double globalEndTimeMs
+    )
+    {
+        var sections = new List<ObjectsHitsoundSection>();
+        foreach (var line in beatmap.TimingLines.OrderBy(line => line.Offset))
+        {
+            var sampleset = line.Sampleset.ToString();
+            var volume = (int)Math.Round(line.Volume);
+            var last = sections.LastOrDefault();
+            if (
+                last != null
+                && last.Sampleset == sampleset
+                && last.CustomIndex == line.CustomIndex
+                && last.Volume == volume
+                && last.Kiai == line.Kiai
+            )
+                continue;
+
+            // A line at the same time as the previous one replaces it, as only the last one applies.
+            if (last != null && Math.Abs(last.StartTimeMs - line.Offset) < 1)
+                sections.RemoveAt(sections.Count - 1);
+            else if (last != null)
+                last.EndTimeMs = line.Offset;
+
+            sections.Add(
+                new ObjectsHitsoundSection
+                {
+                    StartTimeMs = line.Offset,
+                    EndTimeMs = globalEndTimeMs,
+                    Sampleset = sampleset,
+                    CustomIndex = line.CustomIndex,
+                    Volume = volume,
+                    Kiai = line.Kiai,
+                }
+            );
+        }
+
+        if (sections.Count > 0)
+            sections[^1].EndTimeMs = Math.Max(sections[^1].StartTimeMs, globalEndTimeMs);
+        return sections;
+    }
+
+    /// <summary>
+    ///     Long stretches without a whistle, finish, clap or sampleset change, including one that lasts until the
+    ///     final object. The plain hitnormal always plays, so having it saved on an object doesn't end a stretch.
+    /// </summary>
     private static List<ObjectsHitsoundGapPeriod> BuildHitsoundGapPeriods(Beatmap beatmap)
     {
         const int warningTotal = 10000;
         const int warningTime = 8 * 1500;
         const int warningObject = 2 * 200;
+        const HitObject.HitSounds additions =
+            HitObject.HitSounds.Whistle | HitObject.HitSounds.Finish | HitObject.HitSounds.Clap;
 
         var gaps = new List<ObjectsHitsoundGapPeriod>();
         if (beatmap.HitObjects.Count == 0)
             return gaps;
 
         var gapStart = beatmap.HitObjects.First().time;
+        var lastTime = gapStart;
         var objectsPassed = 0;
         HitSample.SamplesetType? prevSample = null;
 
@@ -1089,8 +1144,9 @@ public static class BeatmapAnalysisService
         )
         {
             prevSample ??= sampleset;
+            lastTime = time;
 
-            if (hitSound > 0 || sampleset != prevSample)
+            if ((hitSound & additions) != 0 || sampleset != prevSample)
             {
                 TryRecordGap(
                     gapStart,
@@ -1147,6 +1203,17 @@ public static class BeatmapAnalysisService
                     break;
             }
         }
+
+        // Nothing ends the last stretch, which on a map without hit sounds is the whole map.
+        TryRecordGap(
+            gapStart,
+            lastTime,
+            objectsPassed,
+            warningTotal,
+            warningTime,
+            warningObject,
+            gaps
+        );
 
         return gaps;
     }

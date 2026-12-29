@@ -1,5 +1,6 @@
 import { arrayMove } from '@dnd-kit/sortable';
 import { useMemo, useState } from 'react';
+import { useBeatmap } from '../../../../context/BeatmapContext.tsx';
 import { areStringArraysEqual, getDifficultyKey } from '../timelineUtils.ts';
 import type { Mode, ObjectsOverviewDifficulty } from '../../../../Types';
 import type { ObjectsModeGroup } from '../types.ts';
@@ -16,6 +17,16 @@ export function usePerModeDifficultyOrder({
   const [difficultyOrderByMode, setDifficultyOrderByMode] = useState<
     Partial<Record<Mode, string[]>>
   >({});
+
+  // An order belongs to one mapset: kept by difficulty name, it would shuffle the next mapset's
+  // difficulties whenever the two share a name such as "Insane".
+  const { beatmapFolderPath } = useBeatmap();
+  const [prevFolderPath, setPrevFolderPath] = useState(beatmapFolderPath);
+
+  if (beatmapFolderPath !== prevFolderPath) {
+    setPrevFolderPath(beatmapFolderPath);
+    setDifficultyOrderByMode({});
+  }
 
   const [prevGroupedDifficulties, setPrevGroupedDifficulties] = useState(groupedDifficulties);
 

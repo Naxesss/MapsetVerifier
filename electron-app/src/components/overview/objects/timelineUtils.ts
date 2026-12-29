@@ -6,11 +6,7 @@ import {
   TIMING_SAMPLES_PER_BEAT,
   TIMELINE_INTERVAL_STEPS_MS,
 } from './constants.ts';
-import {
-  getPrimaryEdgeSample,
-  buildHitsoundDrawCache,
-  type HitsoundDrawCache,
-} from './hitsoundUtils.ts';
+import { getPrimaryEdgeSample } from './hitsoundUtils.ts';
 import { normalizeMode } from '../../../utils/gameMode';
 import type {
   ObjectsOverviewDifficulty,
@@ -397,22 +393,10 @@ export type TimelineTimingTick = {
   priority: number;
 };
 
-/** Hitsound strip markers, built once per row. Indices are into the sample/marker arrays. */
-export type TimelineSoundStripCache = {
-  passiveSamples: ObjectsTimelineSample[];
-  pairedBodyTimes: Set<number>;
-  /** Indices of `passiveSamples` sorted by time, so a tile can binary-search its window. */
-  passiveOrder: number[];
-  /** Indices of `primaryEdgeMarkers` sorted by time. */
-  edgeOrder: number[];
-};
-
 export type TimelineRowDrawCache = {
   roundedEdgeTimes: Set<number>;
-  hitsound?: HitsoundDrawCache;
   /** Whole-map timing ticks for this difficulty. Tiles binary-search instead of resampling. */
   timingTicks: TimelineTimingTick[];
-  soundStrip?: TimelineSoundStripCache;
   /** `timelineObjects` sorted ascending by `startTimeMs` — the raw array is sorted in practice
    * (chronological hit-object order) but not contractually guaranteed, so we sort defensively
    * once per difficulty instead of trusting call sites. */
@@ -429,7 +413,6 @@ export type TimelineRowDrawCache = {
 export function buildTimelineRowDrawCache(
   timelineObjects: ObjectsTimelineObject[],
   samples: ObjectsTimelineSample[] | undefined,
-  isHitsoundView: boolean,
   timingSegments: ObjectsTimingSegment[]
 ): TimelineRowDrawCache {
   const sortedObjects = timelineObjects
@@ -452,7 +435,6 @@ export function buildTimelineRowDrawCache(
 
   return {
     roundedEdgeTimes,
-    hitsound: isHitsoundView ? buildHitsoundDrawCache(timelineObjects, samples ?? []) : undefined,
     timingTicks: collectTimingTicks(
       timingSegments,
       roundedEdgeTimes,

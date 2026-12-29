@@ -1,6 +1,6 @@
 import { ActionIcon, Box, Group, Slider, Tooltip } from '@mantine/core';
 import { IconPlayerPauseFilled, IconPlayerPlayFilled, IconVolume } from '@tabler/icons-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
 import { useSettings } from '../../../../context/SettingsContext.tsx';
 import type { TimelinePlayback } from '../hooks/useTimelinePlayback.ts';
 
@@ -12,6 +12,9 @@ type TimelinePlaybackControlsProps = Pick<
   shortcut?: string | null;
   /** Tooltip on the play button when the audio can't be played. */
   unavailableLabel?: string;
+  sliderWidth?: number;
+  /** More controls after the volume, such as the Hitsounds window's mute. */
+  extra?: ReactNode;
 };
 
 function TimelinePlaybackControls({
@@ -21,6 +24,8 @@ function TimelinePlaybackControls({
   setVolume,
   shortcut = 'Space',
   unavailableLabel = "This mapset's audio can't be played",
+  sliderWidth = 96,
+  extra,
 }: TimelinePlaybackControlsProps) {
   const { settings, setSettings } = useSettings();
   const savedVolume = settings.timelineAudioVolume;
@@ -43,7 +48,7 @@ function TimelinePlaybackControls({
         </ActionIcon>
       </Tooltip>
       <IconVolume size={16} color="var(--mantine-color-dimmed)" aria-hidden />
-      <Box w={96}>
+      <Box w={sliderWidth}>
         <Slider
           aria-label="Audio volume"
           size="sm"
@@ -62,6 +67,7 @@ function TimelinePlaybackControls({
           }}
         />
       </Box>
+      {extra}
     </Group>
   );
 }

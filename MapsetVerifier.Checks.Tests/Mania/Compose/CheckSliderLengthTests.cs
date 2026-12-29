@@ -8,10 +8,10 @@ namespace MapsetVerifier.Checks.Tests.Mania.Compose;
 public class CheckSliderLengthTests
 {
     [Theory]
-    [InlineData(19, Issue.Level.Problem)]
-    [InlineData(20, Issue.Level.Warning)]
-    [InlineData(29, Issue.Level.Warning)]
-    [InlineData(30, null)]
+    [InlineData(23, Issue.Level.Problem)]
+    [InlineData(24, Issue.Level.Warning)]
+    [InlineData(27, Issue.Level.Warning)]
+    [InlineData(28, null)]
     public void ShortHoldNotes(int length, Issue.Level? expected)
     {
         using var context = CheckTestContext.CreateFromOsu(

@@ -2,6 +2,10 @@ import { SegmentedControl, Switch } from '@mantine/core';
 import { IconChartAreaLine } from '@tabler/icons-react';
 import { SettingsRow, SettingsSection } from './SettingsSection';
 import { useSettings } from '../../context/SettingsContext';
+import {
+  TIMELINE_SCROLL_TICK_STEP_OPTIONS,
+  type TimelineScrollTickStep,
+} from '../overview/objects/constants';
 import type { DifficultyStrainDisplayMode } from '../../context/SettingsContext';
 
 const DISPLAY_MODE_OPTIONS: { value: DifficultyStrainDisplayMode; label: string }[] = [
@@ -46,6 +50,26 @@ export default function OverviewSettingsSection() {
               const checked = event.currentTarget.checked;
               setSettings((prev) => ({ ...prev, timelineAudioPlayback: checked }));
             }}
+          />
+        }
+      />
+      <SettingsRow
+        title="Timeline scroll step"
+        description="How many timing ticks Shift + scroll moves along the Objects timeline and the Hitsounds window."
+        control={
+          <SegmentedControl
+            aria-label="Timeline scroll step"
+            data={TIMELINE_SCROLL_TICK_STEP_OPTIONS.map((step) => ({
+              value: String(step),
+              label: String(step),
+            }))}
+            value={String(settings.timelineScrollTickStep)}
+            onChange={(value) =>
+              setSettings((prev) => ({
+                ...prev,
+                timelineScrollTickStep: Number(value) as TimelineScrollTickStep,
+              }))
+            }
           />
         }
       />

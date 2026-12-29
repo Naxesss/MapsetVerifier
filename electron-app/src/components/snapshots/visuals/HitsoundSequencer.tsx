@@ -6,6 +6,7 @@ import { PALETTE, pairObjects, STATUS_COLOR, type PairedObject } from './pairing
 import { LabelledPlot } from './PlotLabels';
 import { hunkDivisors } from './SnapGrid';
 import { useObjectLink } from './useObjectLink';
+import { SAMPLESET_COLORS } from '../../../utils/samplesets';
 import { describeChange, formatClock } from '../describe';
 import type {
   Mode,
@@ -36,12 +37,8 @@ const SOUNDS: readonly string[] = ['Whistle', 'Finish', 'Clap'];
 const TAIKO_SOUNDS: readonly string[] = ['Whistle', 'Clap'];
 const MAX_CELL = 22;
 
-/** Which sampleset a cell comes from, in the editor's spirit: normal plain, soft cool, drum warm. */
-const SAMPLESET_COLOR: Record<string, string> = {
-  Normal: '#A3ADBD',
-  Soft: '#4FD1C5',
-  Drum: '#FF922B',
-};
+/** Which sampleset a cell comes from, in the same colours as the Overview hitsound timeline. */
+const SAMPLESET_COLOR: Record<string, string> = SAMPLESET_COLORS;
 const samplesetLetter = (sampleset: string) => sampleset.charAt(0) || '?';
 
 /**

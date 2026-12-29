@@ -317,8 +317,18 @@ public sealed class BeatmapAnalysisServiceTests : IDisposable
 
         var result = BeatmapAnalysisService.AnalyzeObjects(song.Path);
 
-        Assert.Equal(-2000, result.StartTimeMs);
+        Assert.Equal(0, result.StartTimeMs);
         Assert.Equal(11000, result.EndTimeMs);
+    }
+
+    [Fact]
+    public void Timeline_StartsBeforeTheSong_OnlyForWhatIsThere()
+    {
+        song.Write("a.osu", SongFolder.Osu("A", timingPoints: ["-500,500,4,2,0,100,1,0"]));
+
+        var result = BeatmapAnalysisService.AnalyzeObjects(song.Path);
+
+        Assert.Equal(-500, result.StartTimeMs);
     }
 
     [Fact]

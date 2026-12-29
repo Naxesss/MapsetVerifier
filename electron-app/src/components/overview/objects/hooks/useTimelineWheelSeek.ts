@@ -4,6 +4,7 @@ import {
   getScrollLeftForTimestamp,
   getTimestampAtPlayhead,
 } from '../timelineUtils.ts';
+import type { HorizontalScroller } from '../horizontalView.tsx';
 
 type SnapSeekWindow = {
   snapTicks: number[];
@@ -13,6 +14,8 @@ type SnapSeekWindow = {
 
 type UseTimelineWheelSeekOptions = {
   scrollRef: RefObject<HTMLDivElement | null>;
+  /** Where the view is, when it isn't moved by scrolling `scrollRef`. */
+  horizontalRef?: RefObject<HorizontalScroller | null>;
   timelineWidth: number;
   startTimeMs: number;
   endTimeMs: number;
@@ -42,6 +45,7 @@ export function getWheelStepDirection(event: WheelEvent): 1 | -1 | null {
 
 export function useTimelineWheelSeek({
   scrollRef,
+  horizontalRef,
   timelineWidth,
   startTimeMs,
   endTimeMs,
@@ -53,7 +57,7 @@ export function useTimelineWheelSeek({
 }: UseTimelineWheelSeekOptions) {
   const seekByDirection = useCallback(
     (direction: 1 | -1): boolean => {
-      const scrollElement = scrollRef.current;
+      const scrollElement = horizontalRef?.current ?? scrollRef.current;
       if (!scrollElement || scrollElement.clientWidth <= 0) {
         return false;
       }
@@ -107,7 +111,7 @@ export function useTimelineWheelSeek({
         const clampedScrollLeft = Math.max(0, Math.min(maxScrollLeft, nextScrollLeft));
 
         if (Math.abs(clampedScrollLeft - startScrollLeft) >= 1) {
-          scrollElement.scrollLeft = clampedScrollLeft;
+          scrollElement.scrollTo({ left: clampedScrollLeft });
           return true;
         }
 
@@ -121,7 +125,16 @@ export function useTimelineWheelSeek({
 
       return false;
     },
-    [endTimeMs, originX, resolveSnapTicks, scrollRef, startTimeMs, tickStepCount, timelineWidth]
+    [
+      endTimeMs,
+      horizontalRef,
+      originX,
+      resolveSnapTicks,
+      scrollRef,
+      startTimeMs,
+      tickStepCount,
+      timelineWidth,
+    ]
   );
 
   useEffect(() => {

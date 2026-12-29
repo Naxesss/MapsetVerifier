@@ -42,6 +42,7 @@ public class ObjectsOverviewDifficulty
     public List<double> UnsnappedEdgeTimesMs { get; set; } = [];
     public List<ObjectsTimelineSample> TimelineSamples { get; set; } = [];
     public List<ObjectsHitsoundGapPeriod> HitsoundGapPeriods { get; set; } = [];
+    public List<ObjectsHitsoundSection> HitsoundSections { get; set; } = [];
     public List<ObjectsColumnUsage>? ColumnUsage { get; set; } // null for non-Mania
 }
 
@@ -98,6 +99,20 @@ public class ObjectsHitsoundGapPeriod
 {
     public double StartTimeMs { get; set; }
     public double EndTimeMs { get; set; }
+}
+
+/// <summary>
+///     A stretch of the map where every timing line plays the same way: one sampleset, custom index, volume
+///     and kiai, from both red and green lines. Lines that change none of these are merged away.
+/// </summary>
+public class ObjectsHitsoundSection
+{
+    public double StartTimeMs { get; set; }
+    public double EndTimeMs { get; set; }
+    public string Sampleset { get; set; } = string.Empty;
+    public int CustomIndex { get; set; }
+    public int Volume { get; set; }
+    public bool Kiai { get; set; }
 }
 
 public class ObjectsTimingSegment

@@ -50,4 +50,6 @@ export const Z_INDEX = {
   floating: 2050,
   /** Toasts, above everything else. */
   notifications: 2100,
+  /** The frame meter of development builds, over the top bar but under tooltips and menus. */
+  devOverlay: 2001,
 } as const;

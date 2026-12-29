@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { TimelinePlayer } from '../timelinePlayer.ts';
+import { TimelinePlayer, type TimelinePlayerListener } from '../timelinePlayer.ts';
+import type { HorizontalScroller } from '../horizontalView.tsx';
+import type { SongAudio } from '../webAudioSong.ts';
 
 type UseTimelinePlaybackOptions = {
   audioUrl?: string;
   scrollRef: RefObject<HTMLDivElement | null>;
+  /** Where the view is, when it isn't moved by scrolling `scrollRef`. */
+  horizontalRef?: RefObject<HorizontalScroller | null>;
   timelineWidth: number;
   startTimeMs: number;
   endTimeMs: number;
   originX: number;
   endPaddingPx: number;
   stopPanning: () => void;
+  /** While the user drags the view: moving it then pauses the song until let go. */
+  isPanning?: boolean;
+  /** Plays along with the song, such as the hitsounds. */
+  listener?: TimelinePlayerListener | null;
+  /** Plays the song through this instead of an audio element. Read once, when first called. */
+  audio?: SongAudio;
 };
 
 export type TimelinePlayback = {
@@ -47,21 +57,31 @@ function isTypingTarget(target: EventTarget | null) {
 export function useTimelinePlayback({
   audioUrl,
   scrollRef,
+  horizontalRef,
   timelineWidth,
   startTimeMs,
   endTimeMs,
   originX,
   endPaddingPx,
   stopPanning,
+  isPanning = false,
+  listener = null,
+  audio,
 }: UseTimelinePlaybackOptions): TimelinePlayback {
   const cursorRef = useRef<HTMLDivElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isUnavailable, setIsUnavailable] = useState(false);
   const [player] = useState(
-    () => new TimelinePlayer({ onPlayingChange: setIsPlaying, onFailedChange: setIsUnavailable })
+    () =>
+      new TimelinePlayer({ onPlayingChange: setIsPlaying, onFailedChange: setIsUnavailable }, audio)
   );
 
   const hasCursor = !!audioUrl;
+
+  useEffect(() => {
+    player.setListener(listener);
+    return () => player.setListener(null);
+  }, [listener, player]);
 
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
@@ -70,7 +90,7 @@ export function useTimelinePlayback({
       return;
     }
 
-    player.attach(scroller, cursor);
+    player.attach(horizontalRef?.current ?? scroller, cursor);
     const resizeObserver = new ResizeObserver(() => player.setViewportWidth(scroller.clientWidth));
     resizeObserver.observe(scroller);
 
@@ -78,7 +98,7 @@ export function useTimelinePlayback({
       resizeObserver.disconnect();
       player.detach();
     };
-  }, [hasCursor, player, scrollRef]);
+  }, [hasCursor, horizontalRef, player, scrollRef]);
 
   useLayoutEffect(() => {
     player.setGeometry({ timelineWidth, startTimeMs, endTimeMs, originX, endPaddingPx });
@@ -98,6 +118,8 @@ export function useTimelinePlayback({
     stopPanning();
     player.toggle();
   }, [player, stopPanning]);
+
+  useEffect(() => player.setHolding(isPanning), [isPanning, player]);
 
   const seek = useCallback((timeMs: number) => player.seek(timeMs), [player]);
   const getTimeMs = useCallback(() => player.currentTimeMs, [player]);

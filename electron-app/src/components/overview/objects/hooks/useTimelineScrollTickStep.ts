@@ -1,18 +1,7 @@
-import { useCallback, useState } from 'react';
-import { TIMELINE_SCROLL_TICK_STEP_OPTIONS, type TimelineScrollTickStep } from '../constants.ts';
+import { useSettings } from '../../../../context/SettingsContext.tsx';
 
-const DEFAULT_TICK_STEP: TimelineScrollTickStep = 8;
-
+/** How many timing ticks Shift + scroll moves, which is a setting shared by every timeline. */
 export function useTimelineScrollTickStep() {
-  const [tickStep, setTickStepState] = useState<TimelineScrollTickStep>(DEFAULT_TICK_STEP);
-
-  const setTickStep = useCallback((value: TimelineScrollTickStep) => {
-    if (!TIMELINE_SCROLL_TICK_STEP_OPTIONS.includes(value)) {
-      return;
-    }
-
-    setTickStepState(value);
-  }, []);
-
-  return { tickStep, setTickStep };
+  const { settings } = useSettings();
+  return { tickStep: settings.timelineScrollTickStep };
 }

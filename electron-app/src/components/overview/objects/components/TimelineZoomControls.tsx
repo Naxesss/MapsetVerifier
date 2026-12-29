@@ -5,7 +5,8 @@ import { MAX_ZOOM, MIN_ZOOM } from '../constants.ts';
 import { useTimelineController } from '../context/ObjectsTimelineContext.tsx';
 import { clampZoom } from '../timelineUtils.ts';
 
-export default function TimelineZoomControls() {
+/** `sliderWidth` narrows the slider where the controls share a row with others. */
+export default function TimelineZoomControls({ sliderWidth = 220 }: { sliderWidth?: number }) {
   const {
     zoom: { zoom, setZoom, adjustZoom, formatZoomLabel },
   } = useTimelineController();
@@ -89,7 +90,7 @@ export default function TimelineZoomControls() {
         events={{ hover: false, focus: false, touch: false }}
       >
         <Box
-          miw={220}
+          miw={sliderWidth}
           onPointerEnter={() => setHovered(true)}
           onPointerLeave={() => {
             setHovered(false);
