@@ -101,6 +101,32 @@ public class TaikoUtilsTests
         Assert.Equal(higher, GeneralUtils.TakeHigherAbsValue(first, second));
     }
 
+    [Theory]
+    [InlineData("500", 0, 4000, 2000d)]
+    [InlineData("500", 0, 4001, 4000d)]
+    [InlineData("500", 8, 2000, null)]
+    [InlineData("500", 8, 2001, 2000d)]
+    [InlineData("500", 0, 0, null)]
+    [InlineData("0", 0, 4000, null)]
+    [InlineData("1E-300", 0, 4000, null)]
+    public void LastBarlineBefore_IsStrictlyBefore(
+        string msPerBeat,
+        int effects,
+        double endTime,
+        double? expected
+    )
+    {
+        using var context = CheckTestContext.CreateFromOsu(
+            new OsuBuilder()
+                .Mode(Beatmap.Mode.Taiko)
+                .TimingPoints($"0,{msPerBeat},4,2,0,100,1,{effects}")
+                .HitObjects(TestHitObjects.Circle(1000))
+        );
+        var line = context.GetBeatmap("Test").TimingLines.OfType<UninheritedLine>().Single();
+
+        Assert.Equal(expected, TaikoUtils.GetLastBarlineBefore(line, endTime));
+    }
+
     [Fact]
     public void WithoutRedLines_ThereAreNoBarlines()
     {
