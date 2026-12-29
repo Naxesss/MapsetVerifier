@@ -23,22 +23,18 @@ import type { ObjectsOverviewDifficulty } from '../../../../Types';
 export type HitsoundRowKind = 'lanes' | 'compact' | 'line';
 
 export type HitsoundCompareValue = {
-  /** The difficulty the others are compared with, or null to compare nothing. */
+  /** The difficulty the others are compared with. Null with one difficulty, which has no others. */
   compareKey: string | null;
-  setCompareKey: (key: string | null) => void;
   referenceDifficulty: ObjectsOverviewDifficulty | null;
-  /** The difficulty shown at full size: the compared one, or the last picked when none is. */
+  /** The difficulty shown at full size: the compared one, or the only one there is. */
   focusKey: string | null;
   /** Compares the others with this difficulty, which shows at full size. */
   selectDifficulty: (key: string) => void;
   getRowKind: (key: string) => HitsoundRowKind;
   toggleExpanded: (key: string) => void;
-  /** Null for the compared difficulty itself, and for every row when nothing is compared. */
+  /** Null for the compared difficulty itself, and for one alone in its mode. */
   getComparison: (key: string) => HitsoundRowComparison | null;
-  /**
-   * Where the difficulty in focus sounds different from the compared one, in order. With the
-   * compared difficulty itself in focus, where any other difficulty differs from it.
-   */
+  /** Where any other difficulty sounds different from the compared one, in order. */
   differenceTimes: number[];
   selectedMomentMs: number | null;
   setSelectedMomentMs: (timeMs: number | null) => void;
@@ -79,8 +75,7 @@ export function useHitsoundCompareState(
   enabled: boolean
 ): HitsoundCompareValue | null {
   // Undefined until picked, so the defaults follow the difficulties that are shown.
-  const [compareChoice, setCompareChoice] = useState<string | null | undefined>(undefined);
-  const [focusChoice, setFocusChoice] = useState<string | undefined>(undefined);
+  const [choice, setChoice] = useState<string | undefined>(undefined);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [selectedMomentMs, setSelectedMomentMs] = useState<number | null>(null);
 
@@ -101,18 +96,10 @@ export function useHitsoundCompareState(
   }, [enabled, selectedMomentMs]);
 
   const keys = useMemo(() => new Set(difficulties.map(getDifficultyKey)), [difficulties]);
-  // A difficulty alone in its mode has nothing to be compared with.
-  const compareKey =
-    difficulties.length < 2
-      ? null
-      : compareChoice === undefined || (compareChoice !== null && !keys.has(compareChoice))
-        ? pickDefaultReference(difficulties)
-        : compareChoice;
   const focusKey =
-    compareKey ??
-    (focusChoice !== undefined && keys.has(focusChoice)
-      ? focusChoice
-      : pickDefaultReference(difficulties));
+    choice !== undefined && keys.has(choice) ? choice : pickDefaultReference(difficulties);
+  // A difficulty alone in its mode has nothing to be compared with.
+  const compareKey = difficulties.length < 2 ? null : focusKey;
   const referenceDifficulty = useMemo(
     () => difficulties.find((difficulty) => getDifficultyKey(difficulty) === compareKey) ?? null,
     [compareKey, difficulties]
@@ -147,52 +134,28 @@ export function useHitsoundCompareState(
     setExpanded((current) => ({ ...current, [key]: !current[key] }));
   }, []);
 
-  const setCompareKey = useCallback(
-    (key: string | null) => {
-      // Comparing nothing keeps the same difficulty at full size.
-      const nextFocus = key ?? focusKey;
-      if (nextFocus !== null) {
-        setFocusChoice(nextFocus);
-      }
-      setCompareChoice(key);
-      if (key !== null) {
-        setExpanded((current) => ({ ...current, [key]: false }));
-      }
-    },
-    [focusKey]
-  );
-
-  const selectDifficulty = useCallback(
-    (key: string) => {
-      if (difficulties.length < 2) {
-        // A difficulty alone in its mode has nothing to compare, but still shows at full size.
-        setFocusChoice(key);
-        return;
-      }
-      setCompareKey(key);
-    },
-    [difficulties.length, setCompareKey]
-  );
+  const selectDifficulty = useCallback((key: string) => {
+    setChoice(key);
+    // It shows at full size now, and folds again once another one is picked.
+    setExpanded((current) => ({ ...current, [key]: false }));
+  }, []);
 
   const getComparison = useCallback((key: string) => comparisons.get(key) ?? null, [comparisons]);
 
   const differenceTimes = useMemo(() => {
-    const focused = focusKey ? comparisons.get(focusKey) : undefined;
-    const sources = focused ? [focused] : focusKey === compareKey ? [...comparisons.values()] : [];
     const times = new Set<number>();
-    for (const comparison of sources) {
+    for (const comparison of comparisons.values()) {
       for (const timeMs of comparison.differenceTimes) times.add(timeMs);
       for (const timeMs of comparison.extraTimes) times.add(timeMs);
     }
     return [...times].sort((left, right) => left - right);
-  }, [compareKey, comparisons, focusKey]);
+  }, [comparisons]);
 
   return useMemo(
     () =>
       enabled
         ? {
             compareKey,
-            setCompareKey,
             referenceDifficulty,
             focusKey,
             selectDifficulty,
@@ -213,7 +176,6 @@ export function useHitsoundCompareState(
       getRowKind,
       referenceDifficulty,
       selectedMomentMs,
-      setCompareKey,
       selectDifficulty,
       toggleExpanded,
     ]

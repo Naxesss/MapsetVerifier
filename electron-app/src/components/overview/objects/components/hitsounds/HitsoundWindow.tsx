@@ -65,7 +65,6 @@ import TimelinePlaybackGuard from '../TimelinePlaybackGuard.tsx';
 import type { HitsoundRowComparison } from '../../hitsoundComparison.ts';
 import type { Playhead } from '../../playhead.ts';
 
-const NO_COMPARISON = 'nothing';
 const noop = () => {};
 
 const EMPTY_TIMES: number[] = [];
@@ -109,14 +108,12 @@ function useScrollAreaSize(
 
 function DifferenceStepper({
   count,
-  disabled,
   onStep,
 }: {
   count: number;
-  disabled: boolean;
   onStep: (direction: 1 | -1) => void;
 }) {
-  const off = disabled || count === 0;
+  const off = count === 0;
   return (
     <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
       <Tooltip label="Previous difference" disabled={off}>
@@ -144,7 +141,7 @@ function DifferenceStepper({
           }}
         />
         <Text size="xs" c={off ? 'dimmed' : undefined} style={{ whiteSpace: 'nowrap' }}>
-          {disabled ? 'Differences' : count === 1 ? '1 difference' : `${count} differences`}
+          {count === 1 ? '1 difference' : `${count} differences`}
         </Text>
       </Group>
       <Tooltip label="Next difference" disabled={off}>
@@ -473,13 +470,11 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
   }, [onClose]);
 
   const compareOptions = useMemo(
-    () => [
-      { value: NO_COMPARISON, label: 'Nothing' },
-      ...orderedDifficulties.map((difficulty) => ({
+    () =>
+      orderedDifficulties.map((difficulty) => ({
         value: getDifficultyKey(difficulty),
         label: difficulty.version,
       })),
-    ],
     [orderedDifficulties]
   );
 
@@ -554,19 +549,13 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
                 }
                 leftSectionWidth={96}
                 data={compareOptions}
-                value={compare?.compareKey ?? NO_COMPARISON}
+                value={compare?.compareKey ?? null}
                 allowDeselect={false}
                 comboboxProps={{ withinPortal: true, zIndex: 300 }}
-                onChange={(value) =>
-                  compare?.setCompareKey(!value || value === NO_COMPARISON ? null : value)
-                }
+                onChange={(value) => value && compare?.selectDifficulty(value)}
                 style={{ flexShrink: 0 }}
               />
-              <DifferenceStepper
-                count={differenceTimes.length}
-                disabled={!compare?.compareKey}
-                onStep={jumpToDifference}
-              />
+              <DifferenceStepper count={differenceTimes.length} onStep={jumpToDifference} />
             </>
           )}
           <Tooltip label="Close (Esc)">
