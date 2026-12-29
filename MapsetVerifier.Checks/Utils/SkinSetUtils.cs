@@ -63,18 +63,39 @@ public static class SkinSetUtils
         );
 
     /// <summary>
+    ///     Whether every difficulty of the given mode forces the default skin. Missing elements then come
+    ///     from the default skin instead of the player's own, so skin sets don't need to be complete.
+    /// </summary>
+    public static bool IsDefaultSkinForced(BeatmapSet beatmapSet, Beatmap.Mode mode)
+    {
+        var beatmaps = beatmapSet
+            .Beatmaps.Where(beatmap => beatmap.GeneralSettings.mode == mode)
+            .ToList();
+
+        return beatmaps.Count > 0
+            && beatmaps.All(beatmap => beatmap.GeneralSettings.skinPreference == "Default");
+    }
+
+    /// <summary>
     ///     The required elements of the set that are both relevant to the mapset (see
-    ///     <see cref="SkinElement.UsedCondition" />) and missing from it.
+    ///     <see cref="SkinElement.UsedCondition" />) and missing from it. None if the default skin
+    ///     is forced (see <see cref="IsDefaultSkinForced" />).
     /// </summary>
     public static IEnumerable<SkinElement> GetMissingRequiredElements(
         SkinSet set,
-        BeatmapSet beatmapSet
-    ) =>
-        set.Elements.Where(element =>
+        BeatmapSet beatmapSet,
+        Beatmap.Mode mode
+    )
+    {
+        if (IsDefaultSkinForced(beatmapSet, mode))
+            return [];
+
+        return set.Elements.Where(element =>
             element.Required
             && element.UsedCondition(beatmapSet)
             && !IsElementPresent(element, beatmapSet)
         );
+    }
 
     /// <summary>
     ///     Matches a file name against a skin element pattern, ignoring extension (osu! skin images

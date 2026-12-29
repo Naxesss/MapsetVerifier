@@ -42,6 +42,9 @@ namespace MapsetVerifier.Parser.Objects
         /// </summary>
         public static readonly int[] SnapDivisors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 16];
 
+        /// <summary> How far apart two times can be from rounding alone, far below anything an object can be off by. </summary>
+        private const double SnapRoundingErrorMs = 0.0001;
+
         /// <summary>
         ///     A list of aliases for difficulty levels. Can't be ambigious with named top diffs, so something
         ///     like "Lunatic", "Another", or "Special" which could be either Insane or top diff is no good.
@@ -1327,7 +1330,23 @@ namespace MapsetVerifier.Parser.Objects
 
             // The game truncates ms times rather than rounding them, which is exactly why 1 ms unsnaps are so
             // common in ranked maps, so we truncate too.
-            return time - Timestamp.Round(GetSnappedTime(time, divisor, line));
+            var snappedTime = GetSnappedTime(time, divisor, line);
+            var unsnap = time - Timestamp.Round(snappedTime);
+
+            // Dividing the beat first, like the osu!lazer editor does, only rounds differently for triplets. A grid
+            // point that should be on a whole ms but came out a hair below it can end up on it that way. The object
+            // has to be right on the grid point, since the rounding can also turn a whole ms into the one before.
+            if (divisor is 3 or 6 or 12 && Math.Abs(time - snappedTime) < SnapRoundingErrorMs)
+            {
+                var divisions = Math.Round((snappedTime - line.Offset) / line.msPerBeat * divisor);
+                var editorTime = line.Offset + divisions * (line.msPerBeat / divisor);
+                var editorUnsnap = time - Timestamp.Round(editorTime);
+
+                if (Math.Abs(editorUnsnap) < Math.Abs(unsnap))
+                    return editorUnsnap;
+            }
+
+            return unsnap;
         }
 
         /// <summary> Returns the combo number (the number you see on the notes), of a given hit object. </summary>

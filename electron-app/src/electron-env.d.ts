@@ -89,6 +89,8 @@ export interface ElectronAPI {
   backend: {
     status(): Promise<BackendStatus>;
     start(options?: BackendStartOptions): Promise<void>;
+    /** Adds a line to the startup log, `isDone` closes it. */
+    logStartup(message: string, isDone?: boolean): Promise<void>;
     onLog(cb: (line: string) => void): Unsubscribe;
   };
 

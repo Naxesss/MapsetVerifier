@@ -119,7 +119,8 @@ public class CheckSkinningCatch : BeatmapSetCheck
                     "missing elements"
                 )
                     .WithCause(
-                        "One or more elements of a skin set are present, but a required element of the same set is missing."
+                        "One or more elements of a skin set are present, but a required element of the same set is missing. "
+                            + "Ignored if all difficulties of this mode force the default skin."
                     )
                     .WithRule(
                         RC.General.Skinning_SkinningGameplayElementsCompleteSets,
@@ -202,7 +203,9 @@ public class CheckSkinningCatch : BeatmapSetCheck
             if (!SkinSetUtils.IsSetSkinnedAndRelevant(set, beatmapSet))
                 continue;
 
-            var missing = SkinSetUtils.GetMissingRequiredElements(set, beatmapSet).ToList();
+            var missing = SkinSetUtils
+                .GetMissingRequiredElements(set, beatmapSet, Beatmap.Mode.Catch)
+                .ToList();
 
             if (missing.Count > 0)
                 yield return new Issue(

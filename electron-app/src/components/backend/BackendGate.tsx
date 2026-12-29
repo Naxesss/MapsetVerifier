@@ -34,12 +34,19 @@ declare global {
 /** Plenty to diagnose a failed start with, without a stuck start growing forever. */
 const MAX_SIDECAR_LOG_LINES = 1000;
 
+/** How long to wait for a backend that isn't running, in case it is started separately. */
+const NOT_RUNNING_TIMEOUT_MS = 5000;
+
+/** After this long, the loading screen explains that starting can take a while. */
+const SLOW_START_MS = 8000;
+
 type Status = 'idle' | 'starting' | 'ready' | 'error';
-type Stage = 'init' | 'health' | 'ready';
+type Stage = 'init' | 'health' | 'slow' | 'ready';
 
 const stageText: Record<Stage, string> = {
   init: 'Initializing…',
   health: 'Loading services…',
+  slow: 'Still loading, this can take a bit longer.',
   ready: 'Ready!',
 };
 
@@ -75,41 +82,76 @@ function gateReducer(state: GateState, action: GateAction): GateState {
   }
 }
 
-async function isHealthy(baseUrl: string, timeoutMs: number): Promise<boolean> {
+function logStartup(message: string, isDone = false) {
+  window.electronAPI?.backend.logStartup(message, isDone).catch(() => {});
+}
+
+/** Asks the backend whether it is up. Returns `ok`, or why it isn't. */
+async function checkHealth(baseUrl: string, timeoutMs: number): Promise<string> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), Math.min(3000, timeoutMs));
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(`${baseUrl}/health`, {
       signal: controller.signal,
     });
 
-    return res.ok;
-  } catch {
-    return false;
+    return res.ok ? 'ok' : `status ${res.status}`;
+  } catch (e) {
+    if (controller.signal.aborted) return `no answer within ${timeoutMs} ms`;
+    return e instanceof Error ? e.message : String(e);
   } finally {
     clearTimeout(timeout);
   }
 }
 
-async function waitForHealthy(
-  timeoutMs: number,
-  intervalMs: number,
-  check: () => Promise<boolean>
-): Promise<boolean> {
-  const start = Date.now();
+/** Whether the app's own backend process is running, false when there is none (e.g. in a browser). */
+async function isBackendRunning(): Promise<boolean> {
+  try {
+    return (await window.electronAPI?.backend.status())?.running ?? false;
+  } catch {
+    return false;
+  }
+}
 
-  while (Date.now() - start < timeoutMs) {
-    if (await check()) return true;
+/**
+ * Waits for the backend to respond. How long it needs to start differs a lot per computer and start,
+ * so this keeps waiting for as long as the process is running.
+ */
+async function waitForBackend(
+  timeoutMs: number,
+  intervalMs: number
+): Promise<'ready' | 'stopped' | 'timeout'> {
+  const start = Date.now();
+  let hasRun = false;
+  let checks = 0;
+  let lastState = '';
+
+  while (true) {
+    const running = await isBackendRunning();
+    const health = await checkHealth(BACKEND_BASE_URL, 2500);
+    const elapsedMs = Date.now() - start;
+    checks += 1;
+
+    // Only what changes, the same answer twice a second would bury the rest.
+    const state = `${health}, process ${running ? 'running' : 'not running'}`;
+    if (state !== lastState) {
+      logStartup(`Health check ${checks}, ${elapsedMs} ms after starting to wait: ${state}`);
+      lastState = state;
+    }
+
+    if (health === 'ok') return 'ready';
+    if (!running && (hasRun || elapsedMs >= NOT_RUNNING_TIMEOUT_MS)) return 'stopped';
+    if (elapsedMs >= timeoutMs) return 'timeout';
+
+    hasRun ||= running;
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
-
-  return false;
 }
 
 const BackendGate: React.FC<BackendGateProps> = ({
   children,
-  healthTimeoutMs = 5000,
+  healthTimeoutMs = 60000,
   probeIntervalMs = 500,
 }) => {
   const { settings, loaded } = useSettings();
@@ -160,6 +202,9 @@ const BackendGate: React.FC<BackendGateProps> = ({
 
     startingRef.current = true;
     reset();
+    setSidecarLogs([]);
+
+    const slowTimer = setTimeout(() => dispatch({ type: 'stage', stage: 'slow' }), SLOW_START_MS);
 
     try {
       dispatch({ type: 'status', status: 'starting' });
@@ -167,22 +212,17 @@ const BackendGate: React.FC<BackendGateProps> = ({
       await window.electronAPI?.backend.start({
         customChecksEnabled: settings.customChecksEnabled,
       });
-      setSidecarLogs([]);
-
-      const preHealthy = await isHealthy(BACKEND_BASE_URL, 2500);
-
-      if (preHealthy) {
-        markReady();
-        return;
-      }
 
       dispatch({ type: 'stage', stage: 'health' });
 
-      const healthy = await waitForHealthy(healthTimeoutMs, probeIntervalMs, () =>
-        isHealthy(BACKEND_BASE_URL, 2500)
-      );
+      const result = await waitForBackend(healthTimeoutMs, probeIntervalMs);
+      logStartup(`Finished waiting: ${result}`, result === 'ready');
 
-      if (!healthy) {
+      if (result === 'stopped') {
+        throw new Error('Mapset Verifier stopped while it was starting.');
+      }
+
+      if (result === 'timeout') {
         throw new Error('Application failed to load within the expected time.');
       }
 
@@ -193,6 +233,7 @@ const BackendGate: React.FC<BackendGateProps> = ({
       console.error(e);
       markError(message);
     } finally {
+      clearTimeout(slowTimer);
       startingRef.current = false;
     }
   }, [shouldGate, healthTimeoutMs, probeIntervalMs, markReady, markError, reset]);

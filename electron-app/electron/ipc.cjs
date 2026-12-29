@@ -1,5 +1,6 @@
 const { ipcMain, shell, dialog, BrowserWindow, app } = require('electron');
 const fs = require('fs/promises');
+const os = require('os');
 const path = require('path');
 const sidecar = require('./sidecar.cjs');
 const osuLauncher = require('./osuLauncher.cjs');
@@ -125,7 +126,13 @@ function registerIpc(getMainWindow) {
     running: sidecar.isRunning(),
     port: sidecar.BACKEND_PORT,
   }));
+  ipcMain.handle('backend:logStartup', (_e, message, isDone) => {
+    sidecar.emitLog(`[app] ${message}`);
+    if (isDone) sidecar.endStartupLog();
+  });
   ipcMain.handle('backend:start', (_e, options) => {
+    sidecar.beginStartupLog(path.join(externalsFolderPath(), 'Logs', 'startup.log'));
+    sidecar.emitLog(`[app] Mapset Verifier ${app.getVersion()} on ${process.platform} ${os.release()}`);
     sidecar.spawnSidecar({
       customChecksEnabled: options?.customChecksEnabled !== false,
     });

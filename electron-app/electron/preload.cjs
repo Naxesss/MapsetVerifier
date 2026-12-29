@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   backend: {
     status: () => ipcRenderer.invoke('backend:status'),
     start: (options) => ipcRenderer.invoke('backend:start', options),
+    logStartup: (message, isDone) => ipcRenderer.invoke('backend:logStartup', message, isDone),
     onLog: (cb) => on('backend:log', cb),
   },
 

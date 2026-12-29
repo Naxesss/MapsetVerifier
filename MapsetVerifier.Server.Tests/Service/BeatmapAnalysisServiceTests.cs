@@ -296,17 +296,23 @@ public sealed class BeatmapAnalysisServiceTests : IDisposable
     }
 
     [Fact]
-    public void Spinners_HaveNoSnapping()
+    public void Spinners_CountTheirHeadAndTail()
     {
-        // Spinners usually are a new combo.
-        Assert.Equal(
-            1,
-            Objects(
-                SongFolder.Osu(
-                    hitObjects: ["256,192,1000,5,0,0:0:0:0:", "256,192,2000,12,0,3000,0:0:0:0:"]
-                )
-            ).EdgeCount
+        var difficulty = Objects(
+            SongFolder.Osu(
+                hitObjects:
+                [
+                    "256,192,2000,12,0,3250,0:0:0:0:", // 1/1 and 1/2
+                    "256,192,4000,12,0,5310,0:0:0:0:", // 1/1 and unsnapped
+                ]
+            )
         );
+        var snappings = difficulty.Snappings.ToDictionary(s => s.Divisor, s => s.EdgeTimesMs);
+
+        Assert.Equal(4, difficulty.EdgeCount);
+        Assert.Equal([2000, 4000], snappings[1]);
+        Assert.Equal([3250], snappings[2]);
+        Assert.Equal([5310], difficulty.UnsnappedEdgeTimesMs);
     }
 
     [Fact]

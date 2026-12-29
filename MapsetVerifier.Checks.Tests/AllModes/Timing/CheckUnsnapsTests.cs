@@ -118,6 +118,35 @@ public class CheckUnsnapsTests
         Assert.Empty(issues);
     }
 
+    [Theory]
+    // Regression for katagiri - c0pyf0x [ikin's 0ni] (issue 275): the editor places this on 169284 with 1/2 or
+    // 1/4 snapping (169284.99999999997), but on 169285 with 1/6 or 1/12.
+    [InlineData("106785,263.157894736842", 169283, true)]
+    [InlineData("106785,263.157894736842", 169284, false)]
+    [InlineData("106785,263.157894736842", 169285, false)]
+    [InlineData("106785,263.157894736842", 169286, true)]
+    // Akiyama Uni - Rakujitsu ni Haeru Sakasa-jou [Rain]: this 1/1 is on 112532 exactly, so 1 ms before is unsnapped.
+    [InlineData("105532,333.333333333333", 112531, true)]
+    [InlineData("105532,333.333333333333", 112532, false)]
+    // Laur - Fairy in Strasbourg [Extra]: every divisor places this on 81749.
+    [InlineData("1750,434.782608695652", 81749, false)]
+    [InlineData("1750,434.782608695652", 81750, true)]
+    public void ObjectsRightAroundAWholeMs_AreSnappedWhereTheEditorPlacesThem(
+        string line,
+        int time,
+        bool unsnapped
+    )
+    {
+        using var context = CheckTestContext.CreateFromOsu(
+            new OsuBuilder()
+                .Title("Unsnap Test")
+                .TimingPoints($"{line},4,2,1,60,1,0")
+                .HitObjects($"256,192,{time},1,0,0:0:0:0:")
+        );
+
+        Assert.Equal(unsnapped, context.RunBeatmapCheck<CheckUnsnaps>("Test").Count > 0);
+    }
+
     [Fact]
     public void StillFlagsObjectTruncatedOffAWholeMsGridPoint()
     {
