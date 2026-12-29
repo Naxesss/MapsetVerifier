@@ -1,7 +1,12 @@
 import { ActionIcon, Box, Group, Text, Tooltip, useMantineTheme } from '@mantine/core';
 import { IconPlayerPlayFilled, IconX } from '@tabler/icons-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { DOCK_WIDTH, RIBBON_HEIGHT, SECTION_STRIP_HEIGHT } from './hitsoundWindowLayout.ts';
+import {
+  DOCK_WIDTH,
+  HITSOUND_WINDOW_COLORS,
+  RIBBON_HEIGHT,
+  SECTION_STRIP_HEIGHT,
+} from './hitsoundWindowLayout.ts';
 import SamplesetChip from './SamplesetChip.tsx';
 import { withAlpha } from '../../../../../utils/color.ts';
 import { getSamplesetColor, getSamplesetLetter } from '../../../../../utils/samplesets.ts';
@@ -32,7 +37,8 @@ const RibbonLegend = memo(function RibbonLegend() {
         display: 'flex',
         flexDirection: 'column',
         cursor: 'default',
-        paddingInline: theme.spacing.xs,
+        paddingLeft: 14,
+        paddingRight: theme.spacing.xs,
         boxSizing: 'border-box',
         background: theme.colors.dark[8],
         borderRight: `1px solid ${theme.colors.dark[4]}`,
@@ -135,6 +141,11 @@ function HitsoundTimingRibbon({
         width: '100%',
         height: RIBBON_HEIGHT,
         background: theme.colors.dark[8],
+        // The rounded top of the block the rows and the dock join, with a line above the rows.
+        borderRadius: `${theme.radius.sm} ${theme.radius.sm} 0 0`,
+        borderBottom: `1px solid ${theme.colors.dark[4]}`,
+        boxSizing: 'border-box',
+        overflow: 'clip',
       }}
     >
       <RibbonLegend />
@@ -144,7 +155,6 @@ function HitsoundTimingRibbon({
           flex: '1 1 auto',
           minWidth: 0,
           position: 'relative',
-          height: RIBBON_HEIGHT,
           overflow: 'clip',
         }}
       >
@@ -202,8 +212,8 @@ function HitsoundTimingRibbon({
                 `1/${section.divisor}`,
               ]
                 .filter(Boolean)
-                .join(' · ');
-              const label = `${section.sampleset}, ${details}${section.kiai ? ', kiai' : ''}`;
+                .join(' ');
+              const label = `${section.sampleset} ${details}${section.kiai ? ' kiai' : ''}`;
               return (
                 <div
                   key={section.startTimeMs}
@@ -319,10 +329,10 @@ function HitsoundTimingRibbon({
           }}
         >
           <Box style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <Text size="sm" fw={600} ff="monospace">
+            <Text size="sm" fw={700} style={{ fontVariantNumeric: 'tabular-nums' }}>
               {formatEditorTimestamp(selectedMomentMs)}
             </Text>
-            <Text size="xs" c="dimmed" truncate>
+            <Text fz={11} c={HITSOUND_WINDOW_COLORS.dimmed} truncate>
               {difficulty ? describeBeatPosition(difficulty, selectedMomentMs) : ''}
             </Text>
           </Box>

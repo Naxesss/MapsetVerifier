@@ -348,6 +348,51 @@ public sealed class ServiceEdgeTests : IDisposable
         );
     }
 
+    /// <summary> The plain hitnormal (1) is no addition, whether or not the file mentions it. </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void HitSoundGaps_CoverAMapWithoutHitSounds(int hitSound)
+    {
+        Objects(
+            Enumerable
+                .Range(0, 30)
+                .Select(i => $"256,192,{1000 + i * 1000},1,{hitSound},0:0:0:0:")
+                .ToArray()
+        );
+
+        var gap = Assert.Single(
+            BeatmapAnalysisService
+                .AnalyzeObjects(song.Path)
+                .Difficulties.Single()
+                .HitsoundGapPeriods
+        );
+
+        Assert.Equal(1000, gap.StartTimeMs);
+        Assert.Equal(30000, gap.EndTimeMs);
+    }
+
+    [Fact]
+    public void HitSoundGaps_LastUntilTheFinalObject()
+    {
+        Objects(
+            Enumerable
+                .Range(0, 40)
+                .Select(i => $"256,192,{1000 + i * 1000},1,{(i <= 20 ? 8 : 0)},0:0:0:0:")
+                .ToArray()
+        );
+
+        var gap = Assert.Single(
+            BeatmapAnalysisService
+                .AnalyzeObjects(song.Path)
+                .Difficulties.Single()
+                .HitsoundGapPeriods
+        );
+
+        Assert.Equal(21000, gap.StartTimeMs);
+        Assert.Equal(40000, gap.EndTimeMs);
+    }
+
     [Fact]
     public void TimingSegments_LastUntilTheNext_AndNeedALength()
     {

@@ -16,14 +16,20 @@ export function Hint({
   keys: string;
   children: ReactNode;
 }) {
+  // A hidden bold copy holds the width, so lighting one up never pushes the next one along.
   return (
     <Text
+      component="span"
       size="xs"
       c={active ? 'primary.2' : 'dimmed'}
-      fw={active ? 700 : undefined}
-      style={{ whiteSpace: 'nowrap', transition: 'color 0.12s ease' }}
+      style={{ display: 'inline-grid', whiteSpace: 'nowrap', transition: 'color 0.12s ease' }}
     >
-      <Kbd size="xs">{keys}</Kbd> + scroll {children}
+      <span style={{ gridArea: '1 / 1', fontWeight: active ? 700 : undefined }}>
+        <Kbd size="xs">{keys}</Kbd> + scroll {children}
+      </span>
+      <span aria-hidden style={{ gridArea: '1 / 1', fontWeight: 700, visibility: 'hidden' }}>
+        <Kbd size="xs">{keys}</Kbd> + scroll {children}
+      </span>
     </Text>
   );
 }

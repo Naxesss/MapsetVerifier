@@ -63,10 +63,19 @@ export function describeBeatPosition(
 export type MomentTag = { label: string; sampleset: string };
 
 export type MomentDetail = {
+  /** What plays, one label per sound. Empty when `note` says enough. */
   tags: MomentTag[];
-  /** Plain lines under the tags, with the tone they are shown in. */
-  lines: { text: string; tone: 'text' | 'file' | 'dimmed' | 'different' }[];
+  /** Said instead of the labels, such as "Same". */
+  note: string | null;
   differs: boolean;
+  /** Everything about the moment, only for the difficulty in focus. */
+  full: {
+    partName: string;
+    volume: number | null;
+    files: { name: string; sampleset: string }[];
+    /** Where the files come from. */
+    source: string;
+  } | null;
 };
 
 function tagsFor(moment: HitsoundMoment): MomentTag[] {
@@ -99,73 +108,65 @@ function customIndexAt(difficulty: ObjectsOverviewDifficulty, timeMs: number): n
 
 /**
  * What one row says at the picked moment. The difficulty in focus gets everything (what plays,
- * how loud and from which files); the others say how they differ from the compared difficulty.
+ * how loud and from which files); the others show what they play, lit up where it differs from
+ * the compared difficulty, or only that it is the same.
  */
 export function describeMomentDetail({
   difficulty,
   reference,
   timeMs,
   full,
-  withTags,
 }: {
   difficulty: ObjectsOverviewDifficulty;
   reference: ObjectsOverviewDifficulty | null;
   timeMs: number;
   full: boolean;
-  withTags: boolean;
 }): MomentDetail {
   const moment = findMomentNear(getDifficultyHitsounds(difficulty), timeMs);
   if (!moment) {
-    return { tags: [], lines: [{ text: 'No hit here', tone: 'dimmed' }], differs: false };
+    return { tags: [], note: 'No hit', differs: false, full: null };
   }
 
-  const tags = withTags ? tagsFor(moment) : [];
-  const lines: MomentDetail['lines'] = [];
   const theirs =
     reference && reference !== difficulty
       ? findMomentNear(getDifficultyHitsounds(reference), timeMs)
       : null;
-  const difference = theirs ? describeHitsoundDifference(moment.hitsound, theirs.hitsound) : null;
+  const differs = !!theirs && describeHitsoundDifference(moment.hitsound, theirs.hitsound) !== null;
 
   if (full) {
-    const section = findSnapSectionAt(getHitsoundSnapSections(difficulty), timeMs);
-    const volume = section?.volume;
-    lines.push({
-      text:
-        volume !== null && volume !== undefined
-          ? `${moment.partName} · volume ${volume}%`
-          : moment.partName,
-      tone: 'text',
-    });
     const index = customIndexAt(difficulty, timeMs);
     const suffix = index > 1 ? String(index) : '';
     const hitsound = moment.hitsound;
-    if (hitsound) {
-      lines.push({
-        text: `${hitsound.hitnormalSampleset.toLowerCase()}-hitnormal${suffix}.wav`,
-        tone: 'file',
-      });
-      for (const addition of hitsound.additions) {
-        lines.push({
-          text: `${addition.sampleset.toLowerCase()}-hit${addition.label.toLowerCase()}${suffix}.wav`,
-          tone: 'file',
-        });
-      }
-    }
-    lines.push({
-      text: index === 0 ? 'Sounds from the skin' : 'From the mapset, if it has these files',
-      tone: 'dimmed',
-    });
+    const files = hitsound
+      ? [
+          { sound: 'normal', sampleset: hitsound.hitnormalSampleset },
+          ...hitsound.additions.map((addition) => ({
+            sound: addition.label.toLowerCase(),
+            sampleset: addition.sampleset,
+          })),
+        ].map(({ sound, sampleset }) => ({
+          name: `${sampleset.toLowerCase()}-hit${sound}${suffix}.wav`,
+          sampleset,
+        }))
+      : [];
+
+    return {
+      tags: [],
+      note: null,
+      differs,
+      full: {
+        partName: moment.partName,
+        volume: findSnapSectionAt(getHitsoundSnapSections(difficulty), timeMs)?.volume ?? null,
+        files,
+        source: index === 0 ? 'Sounds from the skin' : 'From the mapset, if it has these files',
+      },
+    };
   }
 
-  if (difference) {
-    lines.push({ text: difference, tone: 'different' });
-  } else if (reference && reference !== difficulty && !full) {
-    lines.push({
-      text: theirs ? `Same as ${reference.version}` : `Not in ${reference.version}`,
-      tone: 'dimmed',
-    });
+  // A row that plays exactly what the compared difficulty plays only says so, which keeps the
+  // ones that differ standing out.
+  if (theirs && !differs) {
+    return { tags: [], note: 'Same', differs, full: null };
   }
-
-  return { tags, lines, differs: difference !== null };
+  return { tags: tagsFor(moment), note: null, differs, full: null };
 }

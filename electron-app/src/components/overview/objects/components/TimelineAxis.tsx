@@ -8,6 +8,8 @@ interface TimelineAxisProps {
   width: number;
   tickIntervalMs: number;
   linePosition: 'top' | 'bottom';
+  /** Leave the line out when the edge it sits on already has one; the ticks then reach the edge. */
+  showLine?: boolean;
   /** Only the ticks between these (in px along the axis) are drawn, when given. */
   visibleStartX?: number;
   visibleEndX?: number;
@@ -22,6 +24,7 @@ export default function TimelineAxis({
   width,
   tickIntervalMs,
   linePosition,
+  showLine = true,
   visibleStartX = -Infinity,
   visibleEndX = Infinity,
 }: TimelineAxisProps) {
@@ -35,7 +38,8 @@ export default function TimelineAxis({
   const firstTickMs = Math.ceil(Math.max(startTimeMs, fromMs) / tickIntervalMs) * tickIntervalMs;
   const lastTickMs = Math.min(endTimeMs, toMs);
   const ticks: number[] = [];
-  const lineY = linePosition === 'bottom' ? AXIS_HEIGHT - 1.5 : 1.5;
+  const inset = showLine ? 1.5 : 0;
+  const lineY = linePosition === 'bottom' ? AXIS_HEIGHT - inset : inset;
   const tickEndY = linePosition === 'bottom' ? lineY - 8 : lineY + 8;
   const labelY = linePosition === 'bottom' ? 11 : AXIS_HEIGHT - 9;
 
@@ -46,14 +50,16 @@ export default function TimelineAxis({
   return (
     <Box style={{ position: 'relative', width, height: AXIS_HEIGHT }}>
       <svg width={width} height={AXIS_HEIGHT} style={{ display: 'block' }}>
-        <line
-          x1={0}
-          y1={lineY}
-          x2={width}
-          y2={lineY}
-          stroke={theme.colors.dark[4]}
-          strokeWidth={1}
-        />
+        {showLine && (
+          <line
+            x1={0}
+            y1={lineY}
+            x2={width}
+            y2={lineY}
+            stroke={theme.colors.dark[4]}
+            strokeWidth={1}
+          />
+        )}
         {ticks.map((tick) => {
           const x = getAlignedTimelineLineX(tick, startTimeMs, durationMs, width);
           return (

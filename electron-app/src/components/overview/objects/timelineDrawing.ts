@@ -51,6 +51,10 @@ const SLIDER_TICK_DOT_ALPHA = 0.65;
 // happens for plain hit circles in drawTimelineObject).
 const MARKER_CULL_PADDING_PX = 40;
 const TICK_CULL_PADDING_PX = 8;
+// How far past the tile a body is still drawn. A body's round ends and outline stick out past
+// where it starts and ends: cut at the tile's edge itself, one that starts or ends near that edge
+// lost its round end.
+const BODY_CULL_PADDING_PX = 40;
 
 export type DrawTimelineRowOptions = {
   difficulty: ObjectsOverviewDifficulty;
@@ -641,6 +645,8 @@ export function findTimelineObjectHeadAtX({
   return bestHit;
 }
 
+const BREAK_MINIMUM_WIDTH_PX = 12;
+
 function drawBreakPeriods(
   ctx: CanvasRenderingContext2D,
   {
@@ -673,28 +679,43 @@ function drawBreakPeriods(
 
     const startX = getTimelineX(breakPeriod.startTimeMs, startTimeMs, durationMs, width);
     const endX = getTimelineX(breakPeriod.endTimeMs, startTimeMs, durationMs, width);
-    const bounds = getObjectBodyWidth(startX, endX, visibleStartX, visibleEndX, 12);
-    if (!bounds) continue;
-
-    const blockWidth = bounds.endX - bounds.startX;
+    const blockWidth = Math.max(BREAK_MINIMUM_WIDTH_PX, endX - startX);
+    const blockCenterX = (startX + endX) / 2;
+    const blockStartX = blockCenterX - blockWidth / 2;
+    const blockEndX = blockStartX + blockWidth;
+    // Only the part in this tile, with a little extra so the tile's edge shows no outline.
+    const drawStartX = Math.max(visibleStartX - BODY_CULL_PADDING_PX, blockStartX);
+    const drawEndX = Math.min(visibleEndX + BODY_CULL_PADDING_PX, blockEndX);
+    if (drawEndX <= drawStartX) continue;
 
     ctx.save();
     ctx.fillStyle = withAlpha(theme.colors.yellow[7], 0.08);
-    ctx.fillRect(bounds.startX, blockY, blockWidth, blockHeight);
+    ctx.fillRect(drawStartX, blockY, drawEndX - drawStartX, blockHeight);
 
     ctx.setLineDash([5, 4]);
     ctx.strokeStyle = withAlpha(theme.colors.yellow[4], 0.45);
     ctx.lineWidth = 1;
-    ctx.strokeRect(
-      bounds.startX + 0.5,
-      blockY + 0.5,
-      Math.max(0, blockWidth - 1),
-      Math.max(0, blockHeight - 1)
-    );
+    // Counted from the start of the break, so the dashes run on from one tile to the next.
+    ctx.lineDashOffset = drawStartX - blockStartX;
+    ctx.beginPath();
+    for (const y of [blockY + 0.5, blockY + blockHeight - 0.5]) {
+      ctx.moveTo(drawStartX, y);
+      ctx.lineTo(drawEndX, y);
+    }
+    ctx.stroke();
+    ctx.lineDashOffset = 0;
+    ctx.beginPath();
+    for (const x of [blockStartX + 0.5, blockEndX - 0.5]) {
+      if (x >= drawStartX && x <= drawEndX) {
+        ctx.moveTo(x, blockY);
+        ctx.lineTo(x, blockY + blockHeight);
+      }
+    }
+    ctx.stroke();
     ctx.setLineDash([]);
 
     if (blockWidth >= 20) {
-      drawBreakPauseIcon(ctx, bounds.startX + blockWidth / 2, height / 2, theme.colors.yellow[2]);
+      drawBreakPauseIcon(ctx, blockCenterX, height / 2, theme.colors.yellow[2]);
     }
 
     ctx.restore();
@@ -991,8 +1012,8 @@ function drawObjectBody(
   const bodyBounds = getObjectBodyWidth(
     startX,
     endX,
-    visibleStartX,
-    visibleEndX,
+    visibleStartX - BODY_CULL_PADDING_PX,
+    visibleEndX + BODY_CULL_PADDING_PX,
     timelineObject.objectType === 'Spinner' ? 12 : 8
   );
   if (!bodyBounds) return;

@@ -90,7 +90,9 @@ export const NO_ADDITIONS_TEXT = '#f7a8c4';
 export const BODY_ALPHA = 0.45;
 /** The row in focus is a little lighter than the rest of the hitsound window. */
 export const HITSOUND_FOCUS_ROW_COLOR = '#1A2230';
-const TICK_RADIUS = 2.5;
+/** A slider tick, filling most of its lane so its sampleset colour reads at a glance. */
+const TICK_RADIUS = 5;
+const COMPACT_TICK_RADIUS = 4;
 const CULL_MARGIN_PX = 24;
 
 export type DrawHitsoundLanesOptions = {
@@ -242,7 +244,7 @@ export function drawHitsoundLanes(
   }
 
   if (kind !== 'line' && layers.ticks) {
-    const tickRadius = kind === 'lanes' ? TICK_RADIUS : 2;
+    const tickRadius = kind === 'lanes' ? TICK_RADIUS : COMPACT_TICK_RADIUS;
     const ticksStart = findLowerBoundIndex(
       sortedTickSamples,
       windowStartMs,

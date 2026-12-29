@@ -14,6 +14,8 @@ type UseTimelinePlaybackOptions = {
   originX: number;
   endPaddingPx: number;
   stopPanning: () => void;
+  /** While the user drags the view: moving it then pauses the song until let go. */
+  isPanning?: boolean;
   /** Plays along with the song, such as the hitsounds. */
   listener?: TimelinePlayerListener | null;
   /** Plays the song through this instead of an audio element. Read once, when first called. */
@@ -62,6 +64,7 @@ export function useTimelinePlayback({
   originX,
   endPaddingPx,
   stopPanning,
+  isPanning = false,
   listener = null,
   audio,
 }: UseTimelinePlaybackOptions): TimelinePlayback {
@@ -115,6 +118,8 @@ export function useTimelinePlayback({
     stopPanning();
     player.toggle();
   }, [player, stopPanning]);
+
+  useEffect(() => player.setHolding(isPanning), [isPanning, player]);
 
   const seek = useCallback((timeMs: number) => player.seek(timeMs), [player]);
   const getTimeMs = useCallback(() => player.currentTimeMs, [player]);

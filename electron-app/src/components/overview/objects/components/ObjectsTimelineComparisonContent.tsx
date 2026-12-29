@@ -143,6 +143,7 @@ export default function ObjectsTimelineComparisonContent({
     originX,
     endPaddingPx,
     stopPanning: stopDragging,
+    isPanning: isPanningTimeline,
   });
   const { cursorRef, getTimeMs, isPlaying, isUnavailable, seek, setVolume, toggle } = playback;
 
@@ -229,8 +230,9 @@ export default function ObjectsTimelineComparisonContent({
     return !!scroller && clientX >= scroller.getBoundingClientRect().left + LABEL_WIDTH;
   };
 
+  // The axis, the rows and the dock join into one block, with a thin line at each join.
   return (
-    <Stack gap="sm">
+    <Stack gap={0}>
       <div style={{ position: 'relative' }}>
         {isPlaying && (
           // Only over the moving part: the names stay usable.
@@ -311,8 +313,16 @@ export default function ObjectsTimelineComparisonContent({
               </TimelineTrack>
             </div>
           )}
-          <Stack gap="xs">
-            <TimelineAxisRow contentWidth={contentWidth} onSeek={audioUrl ? seek : undefined} />
+          <Stack gap={0}>
+            <TimelineAxisRow
+              contentWidth={contentWidth}
+              onSeek={audioUrl ? seek : undefined}
+              label={
+                orderedDifficulties.length === 1
+                  ? '1 difficulty'
+                  : `${orderedDifficulties.length} difficulties`
+              }
+            />
 
             {orderedDifficulties.length === 0 && (
               <Paper p="md" radius="md" withBorder>
@@ -335,18 +345,31 @@ export default function ObjectsTimelineComparisonContent({
                 items={orderedDifficulties.map(getDifficultyKey)}
                 strategy={verticalListSortingStrategy}
               >
-                {orderedDifficulties.map((difficulty) => {
-                  const difficultyKey = getDifficultyKey(difficulty);
-                  return (
-                    <SortableTimelineDifficultyRow
-                      key={difficultyKey}
-                      difficulty={difficulty}
-                      difficultyKey={difficultyKey}
-                      isVisible={visibilityByDifficulty[difficultyKey] !== false}
-                      contentWidth={contentWidth}
-                    />
-                  );
-                })}
+                {/* One block, so the name column runs through unbroken; the 1px gaps show the
+                    block's colour as a line between rows. */}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 1,
+                    overflow: 'clip',
+                    background: 'var(--mantine-color-dark-4)',
+                  }}
+                >
+                  {orderedDifficulties.map((difficulty) => {
+                    const difficultyKey = getDifficultyKey(difficulty);
+                    return (
+                      <SortableTimelineDifficultyRow
+                        key={difficultyKey}
+                        difficulty={difficulty}
+                        difficultyKey={difficultyKey}
+                        isVisible={visibilityByDifficulty[difficultyKey] !== false}
+                        contentWidth={contentWidth}
+                        canReorder={orderedDifficulties.length > 1}
+                      />
+                    );
+                  })}
+                </div>
               </SortableContext>
             </DndContext>
           </Stack>
@@ -354,6 +377,7 @@ export default function ObjectsTimelineComparisonContent({
       </div>
 
       <TimelineDock
+        attached
         playback={audioUrl ? { isPlaying, isUnavailable, toggle, setVolume } : undefined}
         strip={
           <HitsoundSongStrip

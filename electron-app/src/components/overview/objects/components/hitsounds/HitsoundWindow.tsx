@@ -10,7 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import HitsoundSongStrip from './HitsoundSongStrip.tsx';
 import HitsoundTimingRibbon from './HitsoundTimingRibbon.tsx';
-import { DOCK_WIDTH, isEscapeForPopup, ROW_GAP } from './hitsoundWindowLayout.ts';
+import { DOCK_WIDTH, isEscapeForPopup } from './hitsoundWindowLayout.ts';
 import HitsoundWindowRow from './HitsoundWindowRow.tsx';
 import { useBeatmap } from '../../../../../context/BeatmapContext.tsx';
 import { useSettings } from '../../../../../context/SettingsContext.tsx';
@@ -360,6 +360,7 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
     originX,
     endPaddingPx,
     stopPanning: stopDragging,
+    isPanning: isPanningTimeline,
   });
   const { cursorRef, getTimeMs, isPlaying, isUnavailable, seek, setVolume, toggle } = playback;
   const stepPlayback = useCallback(
@@ -575,7 +576,8 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
           </Tooltip>
         </Group>
 
-        <Stack gap="md" style={{ flex: '1 1 auto', minHeight: 0 }}>
+        {/* The ribbon, the rows and the dock join into one block, like the Objects timeline. */}
+        <Stack gap={0} style={{ flex: '1 1 auto', minHeight: 0 }}>
           <HorizontalViewProvider value={view}>
             <StickyLabelsProvider value={stickyLabels}>
               <TimelineFullViewProvider value={fullView}>
@@ -583,7 +585,16 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
                   <TimelinePanProvider value={pan}>
                     <TimelineEdgesProvider value={edges}>
                       <TimelineViewportProvider value={viewport}>
-                        <Box style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>
+                        <Box
+                          style={{
+                            position: 'relative',
+                            flex: '1 1 auto',
+                            minHeight: 0,
+                            // The names' and the dock's colour, so space left under a few rows
+                            // reads as part of the same block.
+                            background: 'var(--mantine-color-dark-8)',
+                          }}
+                        >
                           {isPlaying && (
                             // Only over the moving part: the names and the moment column stay usable.
                             <TimelinePlaybackGuard
@@ -696,7 +707,17 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
                                 }
                                 onCloseMoment={() => compare?.setSelectedMomentMs(null)}
                               />
-                              <Stack gap={ROW_GAP} pt={ROW_GAP}>
+                              {/* No gaps, so the name column runs through unbroken; the 1px
+                                  gaps show the list's colour as a line between rows. */}
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: 1,
+                                  paddingBottom: 1,
+                                  background: 'var(--mantine-color-dark-4)',
+                                }}
+                              >
                                 {orderedDifficulties.map((difficulty) => (
                                   <HitsoundWindowRow
                                     key={getDifficultyKey(difficulty)}
@@ -705,7 +726,7 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
                                     contentWidth={contentWidth}
                                   />
                                 ))}
-                              </Stack>
+                              </div>
                             </Box>
                           </Box>
                         </Box>
@@ -718,6 +739,7 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
           </HorizontalViewProvider>
 
           <TimelineDock
+            attached
             playback={audioUrl ? { isPlaying, isUnavailable, toggle, setVolume } : undefined}
             playbackExtra={
               <Tooltip label={hitsoundsMuted ? 'Play the hitsounds' : 'Mute the hitsounds'}>
@@ -750,8 +772,8 @@ function HitsoundWindowContent({ onClose: handOver, audioUrl, startAt }: Hitsoun
             }
             hint={
               canCompare
-                ? 'Click a hit to see what each difficulty plays there'
-                : 'Click a hit to see what it plays'
+                ? 'Click an object to see what each difficulty plays there'
+                : 'Click an object to see which sounds it plays'
             }
           />
         </Stack>

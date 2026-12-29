@@ -15,7 +15,6 @@ import {
   DOCK_WIDTH,
   HITSOUND_WINDOW_COLORS as COLORS,
   RIBBON_HEIGHT,
-  ROW_GAP,
 } from './hitsoundWindowLayout.ts';
 import { getModeAccentColor, normalizeMode } from '../../../../../utils/gameMode';
 import GameModeIcon from '../../../../icons/GameModeIcon.tsx';
@@ -81,14 +80,12 @@ const RowNameColumn = memo(function RowNameColumn({
   difficulty,
   difficultyKey,
   kind,
-  height,
   note,
   noteColor,
 }: {
   difficulty: ObjectsOverviewDifficulty;
   difficultyKey: string;
   kind: HitsoundRowKind;
-  height: number;
   note: string;
   noteColor: string | undefined;
 }) {
@@ -110,8 +107,10 @@ const RowNameColumn = memo(function RowNameColumn({
         alignItems: 'center',
         gap: 4,
         flex: `0 0 ${LABEL_WIDTH}px`,
-        height,
-        paddingInline: theme.spacing.xs,
+        // Room between the selected row's line and its icon, the same in every row so nothing
+        // shifts when another one is picked.
+        paddingLeft: 14,
+        paddingRight: theme.spacing.xs,
         background: theme.colors.dark[8],
         borderRight: `1px solid ${theme.colors.dark[4]}`,
         boxShadow: isFocus
@@ -231,44 +230,50 @@ function HitsoundWindowRow({
         alignItems: 'stretch',
         width: '100%',
         height,
-        borderRadius: theme.radius.sm,
-        // Covers the rows scrolling under it, gaps included.
-        boxShadow: isFocus ? `0 0 0 ${ROW_GAP}px var(--mantine-color-dark-7)` : undefined,
-        background: isFocus ? 'var(--mantine-color-dark-7)' : undefined,
+        // The list around the rows draws the lines between them.
+        overflow: 'clip',
+        // Held in place, it keeps a line above and below over the rows scrolling under it.
+        boxShadow: isFocus
+          ? `0 -1px 0 ${theme.colors.dark[4]}, 0 1px 0 ${theme.colors.dark[4]}`
+          : undefined,
+        background: 'var(--mantine-color-body)',
       }}
     >
       <RowNameColumn
         difficulty={difficulty}
         difficultyKey={difficultyKey}
         kind={kind}
-        height={height}
         note={note}
         noteColor={noteColor}
       />
       {/* The visible part of the row; the drawing inside slides with the view. */}
-      <div
-        style={{ flex: '1 1 auto', minWidth: 0, position: 'relative', height, overflow: 'clip' }}
-      >
+      <div style={{ flex: '1 1 auto', minWidth: 0, position: 'relative', overflow: 'clip' }}>
         <TimelineTrack
-          style={{ position: 'absolute', top: 0, left: -LABEL_WIDTH, width: contentWidth, height }}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: -LABEL_WIDTH,
+            width: contentWidth,
+            height: height,
+          }}
         >
           <div
             style={{
-              height,
+              height: height,
               position: 'absolute',
               top: 0,
               left: originX,
               width: timelineWidth,
-              borderRadius: theme.radius.sm,
               // Clips without becoming a scroll area, so the area names inside can stick to the view.
               overflow: 'clip',
-              border: `1px solid ${theme.colors.dark[4]}`,
+              // Where the song starts and ends.
+              borderInline: `1px solid ${theme.colors.dark[4]}`,
               boxSizing: 'border-box',
               // Keeps the row's own marks under the columns at either side.
               isolation: 'isolate',
             }}
           >
-            <TimelineRow difficulty={difficulty} height={height - 2} />
+            <TimelineRow difficulty={difficulty} height={height} />
             <HitsoundAreaLabels difficulty={difficulty} kind={kind} comparison={comparison} />
           </div>
         </TimelineTrack>

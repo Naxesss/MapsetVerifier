@@ -1116,17 +1116,24 @@ public static class BeatmapAnalysisService
         return sections;
     }
 
+    /// <summary>
+    ///     Long stretches without a whistle, finish, clap or sampleset change, including one that lasts until the
+    ///     final object. The plain hitnormal always plays, so having it saved on an object doesn't end a stretch.
+    /// </summary>
     private static List<ObjectsHitsoundGapPeriod> BuildHitsoundGapPeriods(Beatmap beatmap)
     {
         const int warningTotal = 10000;
         const int warningTime = 8 * 1500;
         const int warningObject = 2 * 200;
+        const HitObject.HitSounds additions =
+            HitObject.HitSounds.Whistle | HitObject.HitSounds.Finish | HitObject.HitSounds.Clap;
 
         var gaps = new List<ObjectsHitsoundGapPeriod>();
         if (beatmap.HitObjects.Count == 0)
             return gaps;
 
         var gapStart = beatmap.HitObjects.First().time;
+        var lastTime = gapStart;
         var objectsPassed = 0;
         HitSample.SamplesetType? prevSample = null;
 
@@ -1137,8 +1144,9 @@ public static class BeatmapAnalysisService
         )
         {
             prevSample ??= sampleset;
+            lastTime = time;
 
-            if (hitSound > 0 || sampleset != prevSample)
+            if ((hitSound & additions) != 0 || sampleset != prevSample)
             {
                 TryRecordGap(
                     gapStart,
@@ -1195,6 +1203,17 @@ public static class BeatmapAnalysisService
                     break;
             }
         }
+
+        // Nothing ends the last stretch, which on a map without hit sounds is the whole map.
+        TryRecordGap(
+            gapStart,
+            lastTime,
+            objectsPassed,
+            warningTotal,
+            warningTime,
+            warningObject,
+            gaps
+        );
 
         return gaps;
     }

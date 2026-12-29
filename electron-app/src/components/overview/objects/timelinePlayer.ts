@@ -74,6 +74,10 @@ export class TimelinePlayer {
   private failed = false;
   private listener: TimelinePlayerListener | null = null;
   private volumePercent = 100;
+  /** The user holds the view (a drag), so moving it while playing pauses the song until let go. */
+  private holding = false;
+  /** The song is silenced by that hold while still counting as playing. */
+  private heldBySeek = false;
 
   /** Plays the song through `audio` when given, else through an audio element of its own. */
   constructor(callbacks: TimelinePlayerCallbacks, audio?: SongAudio) {
@@ -177,10 +181,39 @@ export class TimelinePlayer {
     }
   }
 
+  /**
+   * Set while the user drags the view. Moving it while playing silences the song in place, and
+   * letting go plays on from wherever the view was left.
+   */
+  setHolding(holding: boolean) {
+    if (holding === this.holding) {
+      return;
+    }
+
+    this.holding = holding;
+    if (!holding && this.heldBySeek) {
+      this.heldBySeek = false;
+      if (this.playing) {
+        this.audio.currentTime = Math.max(0, this.timeMs / 1000);
+        this.seekPending = false;
+        this.startAudio();
+      }
+    }
+  }
+
   seek(timeMs: number) {
     this.timeMs = this.clampTime(timeMs);
 
-    if (this.playing) {
+    if (this.playing && this.holding) {
+      if (!this.heldBySeek) {
+        this.heldBySeek = true;
+        this.cancelScrub();
+        this.waitingForAudio = true;
+        this.listener?.onInterrupt();
+        this.audio.pause();
+      }
+      this.seekPending = true;
+    } else if (this.playing) {
       // Holds the cursor where it was put, or the clock would carry on from the old position.
       this.waitingForAudio = true;
       this.listener?.onInterrupt();
@@ -226,7 +259,10 @@ export class TimelinePlayer {
     this.waitingForAudio = true;
     this.frame = requestAnimationFrame(this.tick);
     this.callbacks.onPlayingChange(true);
+    this.startAudio();
+  }
 
+  private startAudio() {
     this.audio.play().catch((error: unknown) => {
       // Rejects with an AbortError when paused again before it started, which is not a failure.
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -249,6 +285,7 @@ export class TimelinePlayer {
   }
 
   private finishPlaying() {
+    this.heldBySeek = false;
     if (this.frame !== null) {
       cancelAnimationFrame(this.frame);
       this.frame = null;
@@ -426,7 +463,7 @@ export class TimelinePlayer {
   };
 
   private readonly handleStopped = () => {
-    if (this.playing && this.audio.paused) {
+    if (this.playing && this.audio.paused && !this.heldBySeek) {
       this.finishPlaying();
     }
   };
