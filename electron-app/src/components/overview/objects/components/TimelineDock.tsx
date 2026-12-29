@@ -44,7 +44,8 @@ export default function TimelineDock({
           ? '0 0 var(--mantine-radius-sm) var(--mantine-radius-sm)'
           : 'var(--mantine-radius-sm)',
         borderTop: attached ? '1px solid var(--mantine-color-dark-4)' : undefined,
-        overflow: 'hidden',
+        position: 'relative',
+        zIndex: 13,
       }}
     >
       <Group gap={0} wrap="nowrap" align="center" py={8} pr={14}>
