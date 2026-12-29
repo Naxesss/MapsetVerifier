@@ -6,9 +6,40 @@ const BACKEND_PORT = 5005;
 let sidecarProcess = null;
 let logListeners = [];
 
-function emitLog(line) {
+const MAX_STARTUP_LOG_BYTES = 256 * 1024;
+let startupLog = null;
+
+/** Keeps every line until `endStartupLog` in a file, so a slow start can be looked into afterwards. */
+function beginStartupLog(filePath) {
+  if (startupLog) return;
+  try {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    const isFull = fs.existsSync(filePath) && fs.statSync(filePath).size > MAX_STARTUP_LOG_BYTES;
+    startupLog = fs.createWriteStream(filePath, { flags: isFull ? 'w' : 'a' });
+    startupLog.on('error', () => { startupLog = null; });
+    startupLog.write(`\n--- ${new Date().toLocaleString('sv-SE')} ---\n`);
+  } catch {
+    startupLog = null;
+  }
+}
+
+function endStartupLog() {
+  if (startupLog) startupLog.end();
+  startupLog = null;
+}
+
+/** Every line starts with the time since the app was opened, so gaps show where a start hangs. */
+function emitLog(text) {
+  const line = `+${process.uptime().toFixed(2)}s ${text}`;
+  if (startupLog) startupLog.write(`${line}\n`);
   for (const cb of logListeners) {
     try { cb(line); } catch { /* no-op */ }
+  }
+}
+
+function emitOutput(source, data) {
+  for (const line of data.toString().split(/\r?\n/)) {
+    if (line.trim()) emitLog(`[${source}] ${line}`);
   }
 }
 
@@ -55,14 +86,18 @@ function spawnSidecar(options = {}) {
     sidecarProcess = null;
     return null;
   }
-  sidecarProcess.stdout.on('data', (d) => emitLog(`[stdout] ${d.toString().trimEnd()}`));
-  sidecarProcess.stderr.on('data', (d) => emitLog(`[stderr] ${d.toString().trimEnd()}`));
+  // A gap before 'spawn' is Windows starting the file, a gap after it is the backend itself loading.
+  sidecarProcess.on('spawn', () => emitLog('[sidecar] process started'));
+  sidecarProcess.stdout.on('data', (d) => emitOutput('stdout', d));
+  sidecarProcess.stderr.on('data', (d) => emitOutput('stderr', d));
   sidecarProcess.on('close', (code, signal) => {
     emitLog(`[sidecar] exited with code ${code}, signal ${signal}`);
     sidecarProcess = null;
   });
   sidecarProcess.on('error', (err) => {
     emitLog(`[sidecar] error: ${err && err.message ? err.message : err}`);
+    // Without a pid it never started (e.g. blocked by antivirus), and 'close' may not follow.
+    if (sidecarProcess && sidecarProcess.pid === undefined) sidecarProcess = null;
   });
   return sidecarProcess;
 }
@@ -78,4 +113,13 @@ function isRunning() {
   return !!sidecarProcess && !sidecarProcess.killed;
 }
 
-module.exports = { spawnSidecar, killSidecar, onLog, isRunning, BACKEND_PORT };
+module.exports = {
+  spawnSidecar,
+  killSidecar,
+  emitLog,
+  beginStartupLog,
+  endStartupLog,
+  onLog,
+  isRunning,
+  BACKEND_PORT,
+};
