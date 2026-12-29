@@ -8,6 +8,9 @@ namespace MapsetVerifier.Checks.Utils;
 
 public static class TaikoUtils
 {
+    /// <summary> The most barlines to step through in a timing section, far beyond any real map. </summary>
+    private const int MaxBarlines = 1_000_000;
+
     /// <summary>
     /// Returns the normalized milliseconds per beat for the timing line.
     /// Normalizes the BPM using the following logic:
@@ -133,6 +136,32 @@ public static class TaikoUtils
             return barlineGap;
 
         return barlineGap - fromPrev;
+    }
+
+    /// <summary>
+    ///     Returns the time of the last barline the red line generates before the given time, or null if it has none.
+    ///     <para />
+    ///     Repeatedly adds the measure length like osu!stable does, rather than using a modulo, as the accumulated
+    ///     rounding error decides whether a barline on the next red line's downbeat ends up just before it.
+    /// </summary>
+    public static double? GetLastBarlineBefore(UninheritedLine line, double endTime)
+    {
+        var barlineGap = line.msPerBeat * line.Meter;
+
+        // Leaves out invalid (NaN, zero or negative) timing, and measures so short that stepping through them stalls.
+        if (!(barlineGap > 0) || (endTime - line.Offset) / barlineGap > MaxBarlines)
+            return null;
+
+        double? last = null;
+
+        for (
+            var time = line.OmitsBarLine ? line.Offset + barlineGap : line.Offset;
+            time < endTime;
+            time += barlineGap
+        )
+            last = time;
+
+        return last;
     }
 
     /// <summary>

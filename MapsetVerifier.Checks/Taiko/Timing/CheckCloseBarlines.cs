@@ -47,7 +47,7 @@ namespace MapsetVerifier.Checks.Taiko.Timing
                         Issue.Level.Problem,
                         "{0} Barline is very close to the previous barline ({1}).",
                         "timestamp -",
-                        "x/1"
+                        "gap"
                     )
                         .WithCause(
                             "Red line is within half a metronome of a downbeat from the previous red line."
@@ -60,7 +60,7 @@ namespace MapsetVerifier.Checks.Taiko.Timing
                         Issue.Level.Warning,
                         "{0} Barline is close to the previous barline ({1}), ensure this makes sense.",
                         "timestamp -",
-                        "x/1"
+                        "gap"
                     )
                         .WithCause(
                             "Red line is within one metronome of a downbeat from the previous red line."
@@ -84,64 +84,40 @@ namespace MapsetVerifier.Checks.Taiko.Timing
                 }
 
                 var barlineGap = current.msPerBeat * current.Meter;
-                var halfMetronome = barlineGap / 2;
-                var distance = next.Offset - current.Offset;
+                var previousBarline = TaikoUtils.GetLastBarlineBefore(current, next.Offset);
 
                 // if the next line has an omit, double barlines can't happen
-                // if the current line has an omit and lasts only 1 measure, double barlines can't happen either
-                // true for not insanely high bpms, but who cares ^
-                if (next.OmitsBarLine || (current.OmitsBarLine && distance <= barlineGap))
+                if (next.OmitsBarLine || previousBarline == null)
                     continue;
 
-                var rest = distance % barlineGap;
+                var gap = next.Offset - previousBarline.Value;
 
                 // Truncated BPM values (e.g. 260 BPM stored as 230.769230769231)
                 // plus integer red-line offsets routinely land a fraction of a
                 // millisecond short of a complete measure. The previous downbeat
                 // is then a full measure away, not a close barline.
-                if (barlineGap - rest <= Common.MS_EPSILON)
+                if (barlineGap - gap <= Common.MS_EPSILON)
                     continue;
 
-                // The other way around, a repeating BPM such as 180 stored as
-                // 333.333333333333 can land an exact downbeat a hair past the
-                // barline. The remainder is then effectively zero, not a close barline.
-                if (rest <= Common.ROUNDING_ERROR_MARGIN)
-                    continue;
+                // osu!stable truncates barline times to whole milliseconds, so a barline a tiny
+                // fraction before the red line still shows up as a separate one, 1 ms earlier.
+                var visibleGap = (int)next.Offset - (int)previousBarline.Value;
 
-                // Also leaves out invalid (NaN) timing, which the above does not.
-                if (rest > 0)
-                {
-                    var snap = TimingUtils.FormatClosestBeatSnap(rest, current.msPerBeat);
-
-                    if (rest < 0.5)
-                    {
-                        yield return new Issue(
-                            GetTemplate(Warning),
-                            beatmap,
-                            Timestamp.Get(next.Offset),
-                            snap
-                        );
-                    }
-                    else if (rest <= halfMetronome)
-                    {
-                        yield return new Issue(
-                            GetTemplate(Problem),
-                            beatmap,
-                            Timestamp.Get(next.Offset),
-                            snap
-                        );
-                    }
-                    else
-                    {
-                        yield return new Issue(
-                            GetTemplate(Warning),
-                            beatmap,
-                            Timestamp.Get(next.Offset),
-                            snap
-                        );
-                    }
-                }
+                yield return new Issue(
+                    GetTemplate(visibleGap >= 1 && gap <= barlineGap / 2 ? Problem : Warning),
+                    beatmap,
+                    Timestamp.Get(next.Offset),
+                    FormatGap(gap, visibleGap, current.msPerBeat)
+                );
             }
+        }
+
+        private static string FormatGap(double gap, int visibleGap, double msPerBeat)
+        {
+            if (gap >= msPerBeat / 16)
+                return TimingUtils.FormatClosestBeatSnap(gap, msPerBeat);
+
+            return visibleGap >= 1 ? $"{visibleGap} ms" : "less than 1 ms";
         }
     }
 }

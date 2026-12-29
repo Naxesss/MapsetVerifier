@@ -89,6 +89,72 @@ public class CheckCloseBarlinesTests
         Assert.Empty(issues);
     }
 
+    [Theory]
+    // Alter//Strife [Fracture]
+    [InlineData(302139, "333.333333333333", 4, 306139, "05:06:139")]
+    [InlineData(307805, "333.333333333333", 4, 315805, "05:15:805")]
+    // Phronesis, exact downbeats and a third of a millisecond past one
+    [InlineData(1977, "333.333333333333", 6, 3977, "00:03:977")]
+    [InlineData(3977, "333.333333333333", 5, 5644, "00:05:644")]
+    public void FlagsProblemWhenStableTruncatesBarlineTo1MsBeforeRedLine(
+        int offset,
+        string msPerBeat,
+        int meter,
+        int nextOffset,
+        string timestamp
+    )
+    {
+        var issues = RunCheck(
+            timingPoints:
+            [
+                $"{offset},{msPerBeat},{meter},1,0,85,1,0",
+                $"{nextOffset},{msPerBeat},4,1,0,85,1,0",
+            ]
+        );
+
+        var issue = Assert.Single(issues);
+        Assert.Equal(Issue.Level.Problem, issue.level);
+        Assert.Contains("very close to the previous barline (1 ms)", issue.message);
+        Assert.Contains(timestamp, issue.message);
+    }
+
+    [Fact]
+    public void FlagsBarlineRightBeforeRedLineWhenOnlyFirstBarlineIsOmitted()
+    {
+        // The omit hides the barline at 1977, but not the one at 3976.999999999998.
+        var issues = RunCheck(
+            timingPoints:
+            [
+                "1977,333.333333333333,6,1,0,40,1,8",
+                "3977,333.333333333333,5,1,0,40,1,0",
+            ]
+        );
+
+        Assert.Equal(Issue.Level.Problem, Assert.Single(issues).level);
+    }
+
+    [Fact]
+    public void DoesNotFlagWhenOmittedLineLastsLessThanAMeasure()
+    {
+        var issues = RunCheck(timingPoints: ["0,500,4,2,0,100,1,8", "400,500,4,2,0,100,1,0"]);
+
+        Assert.Empty(issues);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-500")]
+    [InlineData("NaN")]
+    [InlineData("1E-300")]
+    public void DoesNotFlagOrHangOnUnusableBeatLengths(string msPerBeat)
+    {
+        var issues = RunCheck(
+            timingPoints: [$"0,{msPerBeat},4,2,0,100,1,0", "2400,500,4,2,0,100,1,0"]
+        );
+
+        Assert.Empty(issues);
+    }
+
     [Fact]
     public void DoesNotFlagYobanashiDeceiveRedLineResets()
     {
@@ -124,7 +190,7 @@ public class CheckCloseBarlinesTests
 
         var issue = Assert.Single(issues);
         Assert.Equal(Issue.Level.Warning, issue.level);
-        Assert.Contains("close to the previous barline (1/16)", issue.message);
+        Assert.Contains("close to the previous barline (less than 1 ms)", issue.message);
         Assert.DoesNotContain("rounding error", issue.message);
     }
 
