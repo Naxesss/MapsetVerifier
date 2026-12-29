@@ -18,6 +18,9 @@ export type DifficultyStrainDisplayMode = 'both' | 'starRatingOnly' | 'strainOnl
 /** Which beatmap library/libraries the sidebar reads from. */
 export type BeatmapViewMode = 'stable' | 'lazer' | 'both';
 
+/** Chosen "Interpreted as" levels, by mapset folder path and then difficulty name. */
+export type SavedDifficultyOverrides = Record<string, Record<string, string>>;
+
 export type { TimestampOpenTarget };
 
 const TIMESTAMP_OPEN_TARGETS = new Set<TimestampOpenTarget>([
@@ -79,6 +82,10 @@ export type Settings = {
   checkRunDeltaShowUnchanged: boolean;
   /** Automatically create a snapshot before running checks. */
   autoCreateSnapshotOnCheckRun: boolean;
+  /** Remember the chosen "Interpreted as" levels of each mapset across mapset switches and restarts. */
+  persistDifficultyOverrides: boolean;
+  /** The remembered levels. Only read and written while persistDifficultyOverrides is on. */
+  savedDifficultyOverrides: SavedDifficultyOverrides;
   /** Load external check DLLs from CustomChecks. */
   customChecksEnabled: boolean;
   /** Enables bookmarking/pinning beatmapsets for quick lookup in the sidebar. */
@@ -128,6 +135,8 @@ const defaultSettings: Settings = {
   showCheckRunDelta: true,
   checkRunDeltaShowUnchanged: false,
   autoCreateSnapshotOnCheckRun: true,
+  persistDifficultyOverrides: true,
+  savedDifficultyOverrides: {},
   customChecksEnabled: false,
   bookmarksEnabled: false,
   bookmarkedFolders: [],
@@ -207,6 +216,12 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         bookmarkedFolders: Array.isArray(loaded?.bookmarkedFolders)
           ? loaded.bookmarkedFolders
           : defaultSettings.bookmarkedFolders,
+        savedDifficultyOverrides:
+          loaded?.savedDifficultyOverrides &&
+          typeof loaded.savedDifficultyOverrides === 'object' &&
+          !Array.isArray(loaded.savedDifficultyOverrides)
+            ? loaded.savedDifficultyOverrides
+            : defaultSettings.savedDifficultyOverrides,
         beatmapViewMode,
         timelineHitsoundsMuted: loaded?.timelineHitsoundsMuted === true,
         beatmapLookupMode: loaded?.beatmapLookupMode === 'lazer' ? 'lazer' : 'stable',

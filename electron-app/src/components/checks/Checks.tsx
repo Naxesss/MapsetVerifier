@@ -42,6 +42,7 @@ function Checks() {
 
   const {
     data,
+    dataUpdatedAt,
     isLoading,
     isFetching,
     isError,
@@ -68,12 +69,17 @@ function Checks() {
     getOverrideLevel,
     getPendingLevel,
     reset: resetOverrides,
-  } = useDifficultyOverride({ beatmapFolderPath });
+  } = useDifficultyOverride({
+    beatmapFolderPath,
+    difficulties: data?.difficulties,
+    checksUpdatedAt: dataUpdatedAt,
+  });
 
   useRegisterBeatmapReparse(
     useCallback(() => {
-      resetOverrides();
-    }, [resetOverrides])
+      // Remembered levels are re-run by the hook once the refreshed checks arrive.
+      if (!settings.persistDifficultyOverrides) resetOverrides();
+    }, [resetOverrides, settings.persistDifficultyOverrides])
   );
 
   const dataDifficulties = data?.difficulties;
