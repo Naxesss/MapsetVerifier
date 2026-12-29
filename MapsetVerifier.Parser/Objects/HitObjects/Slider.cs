@@ -235,7 +235,7 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
                 edgeStartHitSound = hitSound;
                 edgeEndHitSound = hitSound;
 
-                for (var i = 0; i < EdgeAmount; ++i)
+                for (var i = 0; i < EdgeAmount - 1; ++i)
                     edgeReverseHitSounds.Add(hitSound);
             }
 
@@ -300,13 +300,13 @@ namespace MapsetVerifier.Parser.Objects.HitObjects
                 edgeStartSampleset = sampleset;
                 edgeEndSampleset = sampleset;
 
-                for (var i = 0; i < EdgeAmount; ++i)
+                for (var i = 0; i < EdgeAmount - 1; ++i)
                     edgeReverseSamplesets.Add(sampleset);
 
                 edgeStartAddition = addition;
                 edgeEndAddition = addition;
 
-                for (var i = 0; i < EdgeAmount; ++i)
+                for (var i = 0; i < EdgeAmount - 1; ++i)
                     edgeReverseAdditions.Add(addition);
             }
 

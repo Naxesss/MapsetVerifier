@@ -1,7 +1,7 @@
-﻿using MapsetVerifier.Framework.Objects;
+﻿using MapsetVerifier.Checks.Utils;
+using MapsetVerifier.Framework.Objects;
 using MapsetVerifier.Framework.Objects.Attributes;
 using MapsetVerifier.Framework.Objects.Metadata;
-using MapsetVerifier.Framework.Objects.Resources;
 using MapsetVerifier.Parser.Objects;
 using MapsetVerifier.RankingCriteria;
 using Serilog;
@@ -11,9 +11,6 @@ namespace MapsetVerifier.Checks.AllModes.HitSounds
     [Check]
     public class CheckSilentHitSounds : GeneralCheck
     {
-        private const long BlankHitSoundSize = 44;
-        private const float SilenceThreshold = 0.01f;
-
         public override CheckMetadata GetMetadata() =>
             new()
             {
@@ -71,17 +68,15 @@ namespace MapsetVerifier.Checks.AllModes.HitSounds
             {
                 var hsPath = Path.Combine(beatmapSet.SongPath, hsFile);
 
-                long length = 0;
-                List<float[]> peaks = [];
+                var isSilent = false;
                 Exception? exception = null;
 
                 try
                 {
-                    length = new FileInfo(hsPath).Length;
-
-                    // 0-byte files are reported by CheckZeroBytes, and the official blank.wav is exactly 44 bytes.
-                    if (length != 0 && length != BlankHitSoundSize)
-                        peaks = AudioFileCache.GetPeaks(hsPath);
+                    // The official blank.wav is exactly this size.
+                    isSilent =
+                        new FileInfo(hsPath).Length != HitSoundUtils.BlankFileSize
+                        && HitSoundUtils.IsSilent(hsPath);
                 }
                 catch (Exception ex)
                 {
@@ -96,25 +91,7 @@ namespace MapsetVerifier.Checks.AllModes.HitSounds
                     continue;
                 }
 
-                if (length is 0 or BlankHitSoundSize)
-                {
-                    continue;
-                }
-
-                var maxPeak = 0f;
-
-                foreach (var channels in peaks)
-                {
-                    foreach (var level in channels)
-                    {
-                        var abs = Math.Abs(level);
-
-                        if (abs > maxPeak)
-                            maxPeak = abs;
-                    }
-                }
-
-                if (maxPeak < SilenceThreshold)
+                if (isSilent)
                 {
                     yield return new Issue(GetTemplate("Silent"), null, hsFile);
                 }

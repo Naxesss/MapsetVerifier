@@ -133,7 +133,8 @@ public class HitObjectTests
         var slider = Assert.IsType<Slider>(Parse("0,100,1000,2,8,L|280:100,2,140"));
 
         Assert.Equal(HitSounds.Clap, slider.StartHitSound);
-        Assert.Equal(HitSounds.Clap, slider.ReverseHitSounds[0]);
+        // Two slides have a single reverse between them.
+        Assert.Equal([HitSounds.Clap], slider.ReverseHitSounds);
         Assert.Equal(HitSounds.Clap, slider.EndHitSound);
         Assert.Equal(HitSounds.Clap, slider.GetSliderSlide());
     }

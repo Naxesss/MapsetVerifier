@@ -101,12 +101,7 @@ namespace MapsetVerifier.Checks.AllModes.HitSounds
                 if (!(hitObject is Circle || hitObject is Slider || hitObject is HoldNote))
                     continue;
 
-                // Object-specific volume overrides line-specific volume for circles and hold notes
-                // (feature for Mania hit sounding) when it is > 0. However, this applies to other modes as well.
-                var volume =
-                    hitObject is not Slider && hitObject.volume > 0 && hitObject.volume != null
-                        ? hitObject.volume.GetValueOrDefault()
-                        : GetVolume(beatmap, hitObject.time);
+                var volume = GetEdgeVolume(hitObject, hitObject.time);
 
                 foreach (var issue in GetIssue(hitObject, hitObject.time, volume, true))
                     yield return issue;
@@ -211,6 +206,23 @@ namespace MapsetVerifier.Checks.AllModes.HitSounds
         /// </summary>
         /// <param name="volume"> The volume according to the object/timing line code, in percent (i.e. 20 is 20%). </param>
         private static float GetActualVolume(float volume) => volume < 5 ? 5 : volume;
+
+        /// <summary>
+        ///     Returns whether the part of the object at this time (i.e. head or reverse) is at a volume low enough for
+        ///     this check to give a warning.
+        /// </summary>
+        internal static bool IsLowVolume(HitObject hitObject, double time) =>
+            GetActualVolume(GetEdgeVolume(hitObject, time)) <= 10;
+
+        /// <summary>
+        ///     Returns the volume of the object at this time. Object-specific volume overrides line-specific volume for
+        ///     circles and hold notes (feature for Mania hit sounding) when it is > 0. However, this applies to other
+        ///     modes as well.
+        /// </summary>
+        private static float GetEdgeVolume(HitObject hitObject, double time) =>
+            hitObject is not Slider && hitObject.volume > 0
+                ? hitObject.volume.GetValueOrDefault()
+                : GetVolume(hitObject.beatmap, time);
 
         /// <summary> Returns the volume of the timing line in effect, accounting for hit sound leniency. </summary>
         private static float GetVolume(Beatmap beatmap, double time, bool isSliderTick = false) =>
