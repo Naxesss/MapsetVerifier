@@ -2,10 +2,15 @@ import { useMutation } from '@tanstack/react-query';
 import React from 'react';
 import { FetchError } from '../../../client/ApiHelper';
 import BeatmapApi from '../../../client/BeatmapApi';
-import { ApiCategoryOverrideCheckResult } from '../../../Types';
+import { useSettings, type SavedDifficultyOverrides } from '../../../context/SettingsContext';
+import { ApiCategoryCheckResult, ApiCategoryOverrideCheckResult } from '../../../Types';
 
 interface UseDifficultyOverrideArgs {
   beatmapFolderPath?: string;
+  /** The mapset's difficulties, once its checks have run. */
+  difficulties?: ApiCategoryCheckResult[];
+  /** When the mapset's checks last finished; remembered levels are re-run whenever it changes. */
+  checksUpdatedAt: number;
 }
 
 interface OverrideState {
@@ -15,7 +20,32 @@ interface OverrideState {
   };
 }
 
-export function useDifficultyOverride({ beatmapFolderPath }: UseDifficultyOverrideArgs) {
+/** Sets the remembered level of a difficulty, or forgets it when `level` is null. */
+function withSavedLevel(
+  saved: SavedDifficultyOverrides,
+  folderPath: string,
+  difficultyName: string,
+  level: string | null
+): SavedDifficultyOverrides {
+  const levels = { ...saved[folderPath] };
+  if (level === null) {
+    delete levels[difficultyName];
+  } else {
+    levels[difficultyName] = level;
+  }
+
+  const next = { ...saved, [folderPath]: levels };
+  if (Object.keys(levels).length === 0) delete next[folderPath];
+  return next;
+}
+
+export function useDifficultyOverride({
+  beatmapFolderPath,
+  difficulties,
+  checksUpdatedAt,
+}: UseDifficultyOverrideArgs) {
+  const { settings, setSettings } = useSettings();
+  const persist = settings.persistDifficultyOverrides;
   const [overrides, setOverrides] = React.useState<OverrideState>({});
   /** The level each difficulty is being re-run at right now. */
   const [pendingLevels, setPendingLevels] = React.useState<Record<string, string>>({});
@@ -40,6 +70,41 @@ export function useDifficultyOverride({ beatmapFolderPath }: UseDifficultyOverri
     },
   });
 
+  // With remembering on, every finished check run (another mapset, a refresh, coming back to the
+  // page) starts over from the remembered levels: they show as pending right away, and the effect
+  // below re-runs them. With it off, the key stays null and nothing is restored.
+  const restoreKey =
+    persist && beatmapFolderPath ? `${checksUpdatedAt}:${beatmapFolderPath}` : null;
+  const [restore, setRestore] = React.useState<{
+    key: string | null;
+    levels: Record<string, string>;
+  }>({ key: null, levels: {} });
+
+  if (restoreKey !== restore.key) {
+    const saved = beatmapFolderPath
+      ? settings.savedDifficultyOverrides[beatmapFolderPath]
+      : undefined;
+    const levels = Object.fromEntries(
+      Object.entries(saved ?? {}).filter(([name]) => difficulties?.some((d) => d.category === name))
+    );
+    setRestore({ key: restoreKey, levels });
+    setOverrides({});
+    setPendingLevels(levels);
+  }
+
+  const saveLevel = (difficultyName: string, level: string | null) => {
+    if (!persist || !beatmapFolderPath) return;
+    setSettings((prev) => ({
+      ...prev,
+      savedDifficultyOverrides: withSavedLevel(
+        prev.savedDifficultyOverrides,
+        beatmapFolderPath,
+        difficultyName,
+        level
+      ),
+    }));
+  };
+
   const invalidateRequest = (difficultyName: string) => {
     const requestId = ++nextRequestIdRef.current;
     latestRequestIdsRef.current[difficultyName] = requestId;
@@ -55,10 +120,10 @@ export function useDifficultyOverride({ beatmapFolderPath }: UseDifficultyOverri
     });
   };
 
-  const applyOverride = (difficultyName: string, overrideDifficulty: string) => {
+  /** Runs the checks at a level that is already shown as pending. */
+  const runOverride = (difficultyName: string, overrideDifficulty: string) => {
     const requestId = invalidateRequest(difficultyName);
     const isLatest = () => latestRequestIdsRef.current[difficultyName] === requestId;
-    setPendingLevels((prev) => ({ ...prev, [difficultyName]: overrideDifficulty }));
 
     mutateAsync({ difficultyName, overrideDifficulty })
       .then((result) => {
@@ -75,7 +140,24 @@ export function useDifficultyOverride({ beatmapFolderPath }: UseDifficultyOverri
       });
   };
 
+  React.useEffect(() => {
+    for (const [difficultyName, level] of Object.entries(restore.levels)) {
+      runOverride(difficultyName, level);
+    }
+    // Runs for the previous mapset or check run must not apply to the next one.
+    return () => {
+      latestRequestIdsRef.current = {};
+    };
+  }, [restore]);
+
+  const applyOverride = (difficultyName: string, overrideDifficulty: string) => {
+    setPendingLevels((prev) => ({ ...prev, [difficultyName]: overrideDifficulty }));
+    saveLevel(difficultyName, overrideDifficulty);
+    runOverride(difficultyName, overrideDifficulty);
+  };
+
   const clearOverride = (difficultyName: string) => {
+    saveLevel(difficultyName, null);
     invalidateRequest(difficultyName);
     removePending(difficultyName);
     setOverrides((prev) => {

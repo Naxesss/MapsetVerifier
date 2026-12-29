@@ -146,6 +146,22 @@ export default function CheckSettingsSection() {
           }
         />
         <SettingsRow
+          title="Remember interpreted difficulty levels"
+          description={`Keeps the levels you choose under "Interpreted as" for each mapset, even after switching mapsets or restarting.`}
+          control={
+            <Switch
+              checked={settings.persistDifficultyOverrides}
+              onChange={(e) => {
+                const checked = e.currentTarget.checked;
+                setSettings((prev) => ({
+                  ...prev,
+                  persistDifficultyOverrides: checked,
+                }));
+              }}
+            />
+          }
+        />
+        <SettingsRow
           title="Open Checks when switching mapsets"
           description="Goes to the Checks page after you select another mapset."
           control={
