@@ -20,7 +20,13 @@ interface OverrideState {
   };
 }
 
-/** Sets the remembered level of a difficulty, or forgets it when `level` is null. */
+/** Most mapsets to remember levels for, so the settings file can't grow without bound. */
+const MAX_SAVED_MAPSETS = 1000;
+
+/**
+ * Sets the remembered level of a difficulty, or forgets it when `level` is null. The changed mapset
+ * moves to the end, so the mapsets dropped past the limit are the least recently changed ones.
+ */
 function withSavedLevel(
   saved: SavedDifficultyOverrides,
   folderPath: string,
@@ -34,9 +40,9 @@ function withSavedLevel(
     levels[difficultyName] = level;
   }
 
-  const next = { ...saved, [folderPath]: levels };
-  if (Object.keys(levels).length === 0) delete next[folderPath];
-  return next;
+  const entries = Object.entries(saved).filter(([path]) => path !== folderPath);
+  if (Object.keys(levels).length > 0) entries.push([folderPath, levels]);
+  return Object.fromEntries(entries.slice(-MAX_SAVED_MAPSETS));
 }
 
 export function useDifficultyOverride({
