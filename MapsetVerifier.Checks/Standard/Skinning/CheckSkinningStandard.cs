@@ -185,7 +185,8 @@ public class CheckSkinningStandard : BeatmapSetCheck
                     "missing elements"
                 )
                     .WithCause(
-                        "One or more elements of a skin set are present, but a required element of the same set is missing."
+                        "One or more elements of a skin set are present, but a required element of the same set is missing. "
+                            + "Ignored if all difficulties of this mode force the default skin."
                     )
                     .WithRule(RC.General.Skinning_SkinningGameplayElementsCompleteSets)
             },
@@ -297,7 +298,9 @@ public class CheckSkinningStandard : BeatmapSetCheck
             if (!SkinSetUtils.IsSetSkinnedAndRelevant(set, beatmapSet))
                 continue;
 
-            var missing = SkinSetUtils.GetMissingRequiredElements(set, beatmapSet).ToList();
+            var missing = SkinSetUtils
+                .GetMissingRequiredElements(set, beatmapSet, Beatmap.Mode.Standard)
+                .ToList();
 
             if (missing.Count > 0)
                 yield return new Issue(
@@ -364,7 +367,10 @@ public class CheckSkinningStandard : BeatmapSetCheck
             : newFile != null ? SpinnerNewExclusive
             : null;
 
-        if (exclusive == null)
+        if (
+            exclusive == null
+            || SkinSetUtils.IsDefaultSkinForced(beatmapSet, Beatmap.Mode.Standard)
+        )
             yield break;
 
         var required = exclusive.Concat(SpinnerShared).ToArray();
