@@ -1,6 +1,6 @@
 {
   "page": "catch",
-  "commit": "d70f1fe4fa2443a114d7e17be144d8900247fca4",
+  "commit": "ea51c15b1c68f3da70d28e1d1c304bf8815e220e",
   "statements": [
     {
       "id": "catch/map-possible-ss",
@@ -230,17 +230,22 @@
           "Spread"
         ],
         "kind": "rule",
-        "lead": "If the drain time of each difficulty is...",
-        "fingerprint": "if the drain time of each difficulty is",
-        "bodyHash": "3368dc282d4c1a0e",
+        "lead": "If the drain time of any difficulty is...",
+        "fingerprint": "if the drain time of any difficulty is",
+        "bodyHash": "84edc04c9d30dd8e",
         "anchor": "spread",
-        "startLine": 35,
-        "endLine": 35,
+        "startLine": 37,
+        "endLine": 37,
         "intro": true,
         "difficulties": []
       },
       "curation": {
         "automation": "unknown"
+      },
+      "lastReview": {
+        "commit": "d70f1fe4fa2443a114d7e17be144d8900247fca4",
+        "bodyHash": "3368dc282d4c1a0e",
+        "kind": "rule"
       }
     },
     {
@@ -255,8 +260,8 @@
         "fingerprint": "lower than 2 30 the lowest difficulty cannot be harder than a salad or provide a proper spread containing at least 4 difficulties",
         "bodyHash": "5cf3278d13be1ce4",
         "anchor": "spread",
-        "startLine": 36,
-        "endLine": 36,
+        "startLine": 38,
+        "endLine": 38,
         "parent": "catch/spread/drain-time-difficulty",
         "difficulties": []
       },
@@ -276,8 +281,8 @@
         "fingerprint": "between 2 30 and 3 15 the lowest difficulty cannot be harder than a platter or provide a proper spread containing at least 3 difficulties",
         "bodyHash": "a4e85f714e2f8f9c",
         "anchor": "spread",
-        "startLine": 37,
-        "endLine": 37,
+        "startLine": 39,
+        "endLine": 39,
         "parent": "catch/spread/drain-time-difficulty",
         "difficulties": []
       },
@@ -297,8 +302,8 @@
         "fingerprint": "between 3 15 and 4 00 the lowest difficulty cannot be harder than a rain or provide a proper spread containing at least 2 difficulties",
         "bodyHash": "ee238c59d1f18b7c",
         "anchor": "spread",
-        "startLine": 38,
-        "endLine": 38,
+        "startLine": 40,
+        "endLine": 40,
         "parent": "catch/spread/drain-time-difficulty",
         "difficulties": []
       },
@@ -318,8 +323,8 @@
         "fingerprint": "break times may be combined with drain time to meet the above thresholds",
         "bodyHash": "df344fab0f44f8e8",
         "anchor": "spread",
-        "startLine": 39,
-        "endLine": 39,
+        "startLine": 41,
+        "endLine": 41,
         "parent": "catch/spread/drain-time-difficulty",
         "difficulties": []
       },
@@ -339,8 +344,8 @@
         "fingerprint": "custom catchers must be included in the v2 skin format",
         "bodyHash": "bae595379e4acf88",
         "anchor": "skinning",
-        "startLine": 45,
-        "endLine": 45,
+        "startLine": 47,
+        "endLine": 47,
         "difficulties": []
       },
       "curation": {
@@ -359,8 +364,8 @@
         "fingerprint": "custom fruits must include all necessary elements and be coloured in a scale of grey colours",
         "bodyHash": "5abc570ef51ef715",
         "anchor": "skinning",
-        "startLine": 46,
-        "endLine": 46,
+        "startLine": 48,
+        "endLine": 48,
         "difficulties": []
       },
       "curation": {
@@ -379,8 +384,8 @@
         "fingerprint": "skinned elements must be the same size as their default skin counterparts",
         "bodyHash": "a71c17853d6e2067",
         "anchor": "skinning",
-        "startLine": 47,
-        "endLine": 50,
+        "startLine": 49,
+        "endLine": 52,
         "difficulties": []
       },
       "curation": {
@@ -399,8 +404,8 @@
         "fingerprint": "dashes and hyperdashes of any kind are disallowed",
         "bodyHash": "72e5b295cea006a3",
         "anchor": "cup",
-        "startLine": 82,
-        "endLine": 82,
+        "startLine": 84,
+        "endLine": 84,
         "difficulties": [
           "easy"
         ]
@@ -421,8 +426,8 @@
         "fingerprint": "at least 250 ms must be left between fruits and the start and end of spinners",
         "bodyHash": "71409b029f2778e2",
         "anchor": "cup",
-        "startLine": 83,
-        "endLine": 83,
+        "startLine": 85,
+        "endLine": 85,
         "difficulties": [
           "easy"
         ]
@@ -443,8 +448,8 @@
         "fingerprint": "combos should not exceed 8 fruits",
         "bodyHash": "309ff0d2191fc187",
         "anchor": "cup",
-        "startLine": 87,
-        "endLine": 87,
+        "startLine": 89,
+        "endLine": 89,
         "difficulties": [
           "easy"
         ]
@@ -465,8 +470,8 @@
         "fingerprint": "note density should follow a mostly 1 1 pattern",
         "bodyHash": "0d2e625e2bef9d20",
         "anchor": "cup",
-        "startLine": 88,
-        "endLine": 88,
+        "startLine": 90,
+        "endLine": 90,
         "difficulties": [
           "easy"
         ]
@@ -487,8 +492,8 @@
         "fingerprint": "approach rate overall difficulty should be 6 or lower",
         "bodyHash": "292b4257c90b1259",
         "anchor": "cup",
-        "startLine": 92,
-        "endLine": 92,
+        "startLine": 94,
+        "endLine": 94,
         "difficulties": [
           "easy"
         ]
@@ -509,8 +514,8 @@
         "fingerprint": "hp drain rate should be between 2 and 3",
         "bodyHash": "fe7131647690d022",
         "anchor": "cup",
-        "startLine": 93,
-        "endLine": 93,
+        "startLine": 95,
+        "endLine": 95,
         "difficulties": [
           "easy"
         ]
@@ -531,8 +536,8 @@
         "fingerprint": "circle size should be 2 5 or lower",
         "bodyHash": "beeec6d0beb60a50",
         "anchor": "cup",
-        "startLine": 94,
-        "endLine": 94,
+        "startLine": 96,
+        "endLine": 96,
         "difficulties": [
           "easy"
         ]
@@ -553,8 +558,8 @@
         "fingerprint": "hyperdashes of any kind are disallowed",
         "bodyHash": "dd861b1054be9d94",
         "anchor": "salad",
-        "startLine": 100,
-        "endLine": 100,
+        "startLine": 102,
+        "endLine": 102,
         "difficulties": [
           "normal"
         ]
@@ -575,8 +580,8 @@
         "fingerprint": "dashes must have at least a 125 ms gap between their two objects",
         "bodyHash": "35bdd5f0b2f09f6f",
         "anchor": "salad",
-        "startLine": 101,
-        "endLine": 101,
+        "startLine": 103,
+        "endLine": 103,
         "difficulties": [
           "normal"
         ]
@@ -597,8 +602,8 @@
         "fingerprint": "dashes that are basic snapped must not be used more than two times between consecutive fruits and drops",
         "bodyHash": "f7c0dd26b16ca796",
         "anchor": "salad",
-        "startLine": 102,
-        "endLine": 102,
+        "startLine": 104,
+        "endLine": 104,
         "difficulties": [
           "normal"
         ]
@@ -619,8 +624,8 @@
         "fingerprint": "dashes that are higher snapped must always be followed by a walk",
         "bodyHash": "f5345704949deb21",
         "anchor": "salad",
-        "startLine": 103,
-        "endLine": 103,
+        "startLine": 105,
+        "endLine": 105,
         "difficulties": [
           "normal"
         ]
@@ -641,8 +646,8 @@
         "fingerprint": "edge dashes must not be used",
         "bodyHash": "b511445c5761e88c",
         "anchor": "salad",
-        "startLine": 104,
-        "endLine": 104,
+        "startLine": 106,
+        "endLine": 106,
         "difficulties": [
           "normal"
         ]
@@ -663,8 +668,8 @@
         "fingerprint": "at least 250 ms must be left between fruits and the start and end of spinners",
         "bodyHash": "71409b029f2778e2",
         "anchor": "salad",
-        "startLine": 105,
-        "endLine": 105,
+        "startLine": 107,
+        "endLine": 107,
         "difficulties": [
           "normal"
         ]
@@ -685,8 +690,8 @@
         "fingerprint": "all distances should be clear on whether they require the player to walk or dash",
         "bodyHash": "fca9af2546c0c9ba",
         "anchor": "salad",
-        "startLine": 109,
-        "endLine": 109,
+        "startLine": 111,
+        "endLine": 111,
         "difficulties": [
           "normal"
         ]
@@ -707,8 +712,8 @@
         "fingerprint": "dashes that are basic snapped should not be used consecutively when different beat snaps are used",
         "bodyHash": "5730f0803fb60fbd",
         "anchor": "salad",
-        "startLine": 110,
-        "endLine": 110,
+        "startLine": 112,
+        "endLine": 112,
         "difficulties": [
           "normal"
         ]
@@ -729,8 +734,8 @@
         "fingerprint": "dashes that are higher snapped should not be followed by antiflow patterns",
         "bodyHash": "ac62940f57dc1393",
         "anchor": "salad",
-        "startLine": 111,
-        "endLine": 111,
+        "startLine": 113,
+        "endLine": 113,
         "difficulties": [
           "normal"
         ]
@@ -751,8 +756,8 @@
         "fingerprint": "spinner traps should not be used",
         "bodyHash": "7f2950ae7a8d512b",
         "anchor": "salad",
-        "startLine": 112,
-        "endLine": 112,
+        "startLine": 114,
+        "endLine": 114,
         "difficulties": [
           "normal"
         ]
@@ -773,8 +778,8 @@
         "fingerprint": "combos should not exceed 10 fruits",
         "bodyHash": "ec1516199ebf19dd",
         "anchor": "salad",
-        "startLine": 113,
-        "endLine": 113,
+        "startLine": 115,
+        "endLine": 115,
         "difficulties": [
           "normal"
         ]
@@ -795,8 +800,8 @@
         "fingerprint": "note density should follow a mostly 1 1 and 1 2 pattern",
         "bodyHash": "850adbf3fef2218a",
         "anchor": "salad",
-        "startLine": 114,
-        "endLine": 114,
+        "startLine": 116,
+        "endLine": 116,
         "difficulties": [
           "normal"
         ]
@@ -817,8 +822,8 @@
         "fingerprint": "approach rate overall difficulty should be 7 or lower",
         "bodyHash": "094051e3109d2d89",
         "anchor": "salad",
-        "startLine": 118,
-        "endLine": 118,
+        "startLine": 120,
+        "endLine": 120,
         "difficulties": [
           "normal"
         ]
@@ -839,8 +844,8 @@
         "fingerprint": "hp drain rate should be between 3 and 4",
         "bodyHash": "11ed79039cf9d539",
         "anchor": "salad",
-        "startLine": 119,
-        "endLine": 119,
+        "startLine": 121,
+        "endLine": 121,
         "difficulties": [
           "normal"
         ]
@@ -861,8 +866,8 @@
         "fingerprint": "circle size should be 3 or lower",
         "bodyHash": "b1abe55d75a2f331",
         "anchor": "salad",
-        "startLine": 120,
-        "endLine": 120,
+        "startLine": 122,
+        "endLine": 122,
         "difficulties": [
           "normal"
         ]
@@ -883,8 +888,8 @@
         "fingerprint": "hyperdashes must have at least a 125 ms gap between their two objects",
         "bodyHash": "ba98e1f4baf8a3f5",
         "anchor": "platter",
-        "startLine": 126,
-        "endLine": 126,
+        "startLine": 128,
+        "endLine": 128,
         "difficulties": [
           "hard"
         ]
@@ -905,8 +910,8 @@
         "fingerprint": "hyperdashes cannot be used on individual drops and or slider repetitions",
         "bodyHash": "acc023deb5e503b6",
         "anchor": "platter",
-        "startLine": 127,
-        "endLine": 127,
+        "startLine": 129,
+        "endLine": 129,
         "difficulties": [
           "hard"
         ]
@@ -927,8 +932,8 @@
         "fingerprint": "hyperdashes of a different beat snap must not be used between consecutive fruits",
         "bodyHash": "c92cc03b931425cb",
         "anchor": "platter",
-        "startLine": 128,
-        "endLine": 128,
+        "startLine": 130,
+        "endLine": 130,
         "difficulties": [
           "hard"
         ]
@@ -949,8 +954,8 @@
         "fingerprint": "hyperdashes that are basic snapped must not be used more than two times between consecutive fruits",
         "bodyHash": "8a3a9f6b4af0803d",
         "anchor": "platter",
-        "startLine": 129,
-        "endLine": 129,
+        "startLine": 131,
+        "endLine": 131,
         "difficulties": [
           "hard"
         ]
@@ -971,8 +976,8 @@
         "fingerprint": "hyperdashes that are higher snapped must not be used in conjunction with any other dashes or hyperdashes",
         "bodyHash": "4dc38580c341545f",
         "anchor": "platter",
-        "startLine": 130,
-        "endLine": 130,
+        "startLine": 132,
+        "endLine": 132,
         "difficulties": [
           "hard"
         ]
@@ -993,8 +998,8 @@
         "fingerprint": "dashes must have at least a 62 ms gap between their two objects",
         "bodyHash": "e5020ec276cdf451",
         "anchor": "platter",
-        "startLine": 131,
-        "endLine": 131,
+        "startLine": 133,
+        "endLine": 133,
         "difficulties": [
           "hard"
         ]
@@ -1015,8 +1020,8 @@
         "fingerprint": "dashes that are basic snapped must not be used more than four times between consecutive fruits",
         "bodyHash": "decdb22aadf3d076",
         "anchor": "platter",
-        "startLine": 132,
-        "endLine": 132,
+        "startLine": 134,
+        "endLine": 134,
         "difficulties": [
           "hard"
         ]
@@ -1037,8 +1042,8 @@
         "fingerprint": "dashes that are higher snapped can be used up to two times between consecutive fruits provided there isn t a direction change between them",
         "bodyHash": "8db8462f0854dc01",
         "anchor": "platter",
-        "startLine": 133,
-        "endLine": 133,
+        "startLine": 135,
+        "endLine": 135,
         "difficulties": [
           "hard"
         ]
@@ -1059,8 +1064,8 @@
         "fingerprint": "edge dashes must not be used",
         "bodyHash": "b511445c5761e88c",
         "anchor": "platter",
-        "startLine": 134,
-        "endLine": 134,
+        "startLine": 136,
+        "endLine": 136,
         "difficulties": [
           "hard"
         ]
@@ -1081,8 +1086,8 @@
         "fingerprint": "at least 125 ms must be left between fruits and the start of spinners",
         "bodyHash": "f8fb52d73586c07b",
         "anchor": "platter",
-        "startLine": 135,
-        "endLine": 135,
+        "startLine": 137,
+        "endLine": 137,
         "difficulties": [
           "hard"
         ]
@@ -1103,8 +1108,8 @@
         "fingerprint": "at least 250 ms must be left between fruits and the end of spinners",
         "bodyHash": "c21f1a4f5abc63f6",
         "anchor": "platter",
-        "startLine": 136,
-        "endLine": 136,
+        "startLine": 138,
+        "endLine": 138,
         "difficulties": [
           "hard"
         ]
@@ -1125,8 +1130,8 @@
         "fingerprint": "strong hyperdashes should not be used",
         "bodyHash": "8d67f12220a3cf54",
         "anchor": "platter",
-        "startLine": 140,
-        "endLine": 140,
+        "startLine": 142,
+        "endLine": 142,
         "difficulties": [
           "hard"
         ]
@@ -1147,8 +1152,8 @@
         "fingerprint": "hyperdashes that are higher snapped should not be followed by antiflow patterns",
         "bodyHash": "2d5797aabcaf8b4d",
         "anchor": "platter",
-        "startLine": 141,
-        "endLine": 141,
+        "startLine": 143,
+        "endLine": 143,
         "difficulties": [
           "hard"
         ]
@@ -1169,8 +1174,8 @@
         "fingerprint": "spinner traps should not be used",
         "bodyHash": "7f2950ae7a8d512b",
         "anchor": "platter",
-        "startLine": 142,
-        "endLine": 142,
+        "startLine": 144,
+        "endLine": 144,
         "difficulties": [
           "hard"
         ]
@@ -1191,8 +1196,8 @@
         "fingerprint": "combos should not exceed 12 fruits",
         "bodyHash": "ff2a89475ed130ec",
         "anchor": "platter",
-        "startLine": 143,
-        "endLine": 143,
+        "startLine": 145,
+        "endLine": 145,
         "difficulties": [
           "hard"
         ]
@@ -1213,8 +1218,8 @@
         "fingerprint": "note density should follow a mostly 1 2 and or 1 3 pattern",
         "bodyHash": "a154fcff047cfc6b",
         "anchor": "platter",
-        "startLine": 144,
-        "endLine": 144,
+        "startLine": 146,
+        "endLine": 146,
         "difficulties": [
           "hard"
         ]
@@ -1235,8 +1240,8 @@
         "fingerprint": "approach rate overall difficulty should be 8 or lower",
         "bodyHash": "fc6e5f8da0c3f291",
         "anchor": "platter",
-        "startLine": 148,
-        "endLine": 148,
+        "startLine": 150,
+        "endLine": 150,
         "difficulties": [
           "hard"
         ]
@@ -1257,8 +1262,8 @@
         "fingerprint": "hp drain rate should be between 4 and 5",
         "bodyHash": "f6a89571fe8c134c",
         "anchor": "platter",
-        "startLine": 149,
-        "endLine": 149,
+        "startLine": 151,
+        "endLine": 151,
         "difficulties": [
           "hard"
         ]
@@ -1279,8 +1284,8 @@
         "fingerprint": "circle size should be 3 5 or lower",
         "bodyHash": "14f77b1d06de66c3",
         "anchor": "platter",
-        "startLine": 150,
-        "endLine": 150,
+        "startLine": 152,
+        "endLine": 152,
         "difficulties": [
           "hard"
         ]
@@ -1301,8 +1306,8 @@
         "fingerprint": "hyperdashes and dashes must have at least a 62 ms gap between their two objects",
         "bodyHash": "cccd39778c10ba97",
         "anchor": "rain",
-        "startLine": 156,
-        "endLine": 156,
+        "startLine": 158,
+        "endLine": 158,
         "difficulties": [
           "insane"
         ]
@@ -1323,8 +1328,8 @@
         "fingerprint": "hyperdashes that are basic snapped must not be used more than four times between consecutive fruits",
         "bodyHash": "167dc76c140c6812",
         "anchor": "rain",
-        "startLine": 157,
-        "endLine": 157,
+        "startLine": 159,
+        "endLine": 159,
         "difficulties": [
           "insane"
         ]
@@ -1345,8 +1350,8 @@
         "fingerprint": "hyperdashes that are basic snapped must not be used more than two times within a slider",
         "bodyHash": "34259282cdef504b",
         "anchor": "rain",
-        "startLine": 158,
-        "endLine": 158,
+        "startLine": 160,
+        "endLine": 160,
         "difficulties": [
           "insane"
         ]
@@ -1367,8 +1372,8 @@
         "fingerprint": "hyperdashes that are higher snapped must not be used in conjunction with any other hyperdashes",
         "bodyHash": "98a26fef63bf656e",
         "anchor": "rain",
-        "startLine": 159,
-        "endLine": 159,
+        "startLine": 161,
+        "endLine": 161,
         "difficulties": [
           "insane"
         ]
@@ -1389,8 +1394,8 @@
         "fingerprint": "hyperdashes that are higher snapped must not be used within a slider",
         "bodyHash": "758392185af40d31",
         "anchor": "rain",
-        "startLine": 160,
-        "endLine": 160,
+        "startLine": 162,
+        "endLine": 162,
         "difficulties": [
           "insane"
         ]
@@ -1411,8 +1416,8 @@
         "fingerprint": "at least 125 ms must be left between fruits and the start and end of spinners",
         "bodyHash": "8982c65312c21558",
         "anchor": "rain",
-        "startLine": 161,
-        "endLine": 161,
+        "startLine": 163,
+        "endLine": 163,
         "difficulties": [
           "insane"
         ]
@@ -1433,8 +1438,8 @@
         "fingerprint": "hyperdashes should not be used on individual drops and or slider repetitions",
         "bodyHash": "60b2474ea91ab97b",
         "anchor": "rain",
-        "startLine": 165,
-        "endLine": 165,
+        "startLine": 167,
+        "endLine": 167,
         "difficulties": [
           "insane"
         ]
@@ -1455,8 +1460,8 @@
         "fingerprint": "hyperdashes that are basic snapped should not be used consecutively when different beat snaps are used",
         "bodyHash": "a2d15e4e169fa6f2",
         "anchor": "rain",
-        "startLine": 166,
-        "endLine": 166,
+        "startLine": 168,
+        "endLine": 168,
         "difficulties": [
           "insane"
         ]
@@ -1477,8 +1482,8 @@
         "fingerprint": "hyperdashes that are higher snapped should not be used in conjunction with higher snapped dashes",
         "bodyHash": "20c810e06bda1d57",
         "anchor": "rain",
-        "startLine": 167,
-        "endLine": 167,
+        "startLine": 169,
+        "endLine": 169,
         "difficulties": [
           "insane"
         ]
@@ -1499,8 +1504,8 @@
         "fingerprint": "hyperdashes that are higher snapped should not be followed by antiflow dashes",
         "bodyHash": "8206d396f8131ea9",
         "anchor": "rain",
-        "startLine": 168,
-        "endLine": 168,
+        "startLine": 170,
+        "endLine": 170,
         "difficulties": [
           "insane"
         ]
@@ -1521,8 +1526,8 @@
         "fingerprint": "edge dashes should not be used in conjunction with other dashes or hyperdashes",
         "bodyHash": "7139ab8023550026",
         "anchor": "rain",
-        "startLine": 169,
-        "endLine": 169,
+        "startLine": 171,
+        "endLine": 171,
         "difficulties": [
           "insane"
         ]
@@ -1543,8 +1548,8 @@
         "fingerprint": "spinner traps should not be used",
         "bodyHash": "7f2950ae7a8d512b",
         "anchor": "rain",
-        "startLine": 170,
-        "endLine": 170,
+        "startLine": 172,
+        "endLine": 172,
         "difficulties": [
           "insane"
         ]
@@ -1565,8 +1570,8 @@
         "fingerprint": "note density should follow a mostly 1 2 1 4 and or 1 3 1 6 pattern",
         "bodyHash": "58360d71797b9923",
         "anchor": "rain",
-        "startLine": 171,
-        "endLine": 171,
+        "startLine": 173,
+        "endLine": 173,
         "difficulties": [
           "insane"
         ]
@@ -1587,8 +1592,8 @@
         "fingerprint": "approach rate overall difficulty should be 9 or lower",
         "bodyHash": "751d50e916ad94ae",
         "anchor": "rain",
-        "startLine": 175,
-        "endLine": 175,
+        "startLine": 177,
+        "endLine": 177,
         "difficulties": [
           "insane"
         ]
@@ -1609,8 +1614,8 @@
         "fingerprint": "hp drain rate should be between 5 and 6",
         "bodyHash": "598edcc15b9ca1e2",
         "anchor": "rain",
-        "startLine": 176,
-        "endLine": 176,
+        "startLine": 178,
+        "endLine": 178,
         "difficulties": [
           "insane"
         ]
@@ -1631,8 +1636,8 @@
         "fingerprint": "circle size should be 4 or lower",
         "bodyHash": "918b485e43fe2ce3",
         "anchor": "rain",
-        "startLine": 177,
-        "endLine": 177,
+        "startLine": 179,
+        "endLine": 179,
         "difficulties": [
           "insane"
         ]
@@ -1653,8 +1658,8 @@
         "fingerprint": "at least 62 ms must be left between fruits and the start of spinners",
         "bodyHash": "8d14d1b215994214",
         "anchor": "overdose",
-        "startLine": 183,
-        "endLine": 183,
+        "startLine": 185,
+        "endLine": 185,
         "difficulties": [
           "expert",
           "ultra"
@@ -1676,8 +1681,8 @@
         "fingerprint": "at least 125 ms must be left between fruits and the end of spinners",
         "bodyHash": "db687c1fe93aa97c",
         "anchor": "overdose",
-        "startLine": 184,
-        "endLine": 184,
+        "startLine": 186,
+        "endLine": 186,
         "difficulties": [
           "expert",
           "ultra"
@@ -1699,8 +1704,8 @@
         "fingerprint": "edge dashes should not be used after hyperdashes",
         "bodyHash": "729a3896391bf7d7",
         "anchor": "overdose",
-        "startLine": 188,
-        "endLine": 188,
+        "startLine": 190,
+        "endLine": 190,
         "difficulties": [
           "expert",
           "ultra"
@@ -1722,8 +1727,8 @@
         "fingerprint": "approach rate overall difficulty should be 9 or higher",
         "bodyHash": "ef60a1acf8be2b68",
         "anchor": "overdose",
-        "startLine": 192,
-        "endLine": 192,
+        "startLine": 194,
+        "endLine": 194,
         "difficulties": [
           "expert",
           "ultra"
@@ -1745,8 +1750,8 @@
         "fingerprint": "hp drain rate should be 5 or higher",
         "bodyHash": "b9cf2aeaa41468ed",
         "anchor": "overdose",
-        "startLine": 193,
-        "endLine": 193,
+        "startLine": 195,
+        "endLine": 195,
         "difficulties": [
           "expert",
           "ultra"
@@ -1768,8 +1773,8 @@
         "fingerprint": "circle size should be 4 or higher",
         "bodyHash": "a2f98a1410d9e1a0",
         "anchor": "overdose",
-        "startLine": 194,
-        "endLine": 194,
+        "startLine": 196,
+        "endLine": 196,
         "difficulties": [
           "expert",
           "ultra"

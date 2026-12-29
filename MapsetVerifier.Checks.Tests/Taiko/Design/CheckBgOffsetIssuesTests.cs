@@ -154,7 +154,7 @@ public class CheckBgOffsetIssuesTests
         var issue = Assert.Single(issues);
         Assert.Equal(Issue.Level.Warning, issue.level);
         Assert.Contains($"vertical offset ({yOffset})", issue.message);
-        Assert.Contains("below", issue.message);
+        Assert.Contains($"using {yOffset - 1} or lower", issue.message);
     }
 
     [Theory]
@@ -190,7 +190,7 @@ public class CheckBgOffsetIssuesTests
         var issue = Assert.Single(issues);
         Assert.Equal(Issue.Level.Warning, issue.level);
         Assert.Contains($"vertical offset ({yOffset})", issue.message);
-        Assert.Contains($"above {yOffset}", issue.message);
+        Assert.Contains($"using {yOffset + 1} or higher", issue.message);
     }
 
     private static string BuildTaikoOsu(string version, string backgroundLine) =>

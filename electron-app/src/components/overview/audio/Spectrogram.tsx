@@ -10,9 +10,10 @@ import SectionCard from '../../common/SectionCard.tsx';
 interface SpectrogramProps {
   folder: string;
   songFolder: string;
+  bitrateKbps?: number | null;
 }
 
-function Spectrogram({ folder, songFolder }: SpectrogramProps) {
+function Spectrogram({ folder, songFolder, bitrateKbps }: SpectrogramProps) {
   const magnitudeThreshold = -100;
   const { data, isLoading, isError, error, refetch } = useSpectrogram({
     folder,
@@ -97,7 +98,11 @@ function Spectrogram({ folder, songFolder }: SpectrogramProps) {
       <Group justify="space-between" mb="sm">
         <Group gap="xs" align="center" wrap="nowrap">
           <Text size="sm" c="dimmed">
-            Average peak frequency:{' '}
+            Bitrate:{' '}
+            <Text span fw={500} c="cyan">
+              {bitrateKbps != null ? `${Math.round(bitrateKbps)}kbps` : 'Unknown'}
+            </Text>
+            {' · '}Average peak:{' '}
             <Text span fw={500} c="cyan">
               {formatFreq(peakFreq)}
             </Text>
