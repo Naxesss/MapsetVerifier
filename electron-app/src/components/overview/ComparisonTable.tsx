@@ -1,14 +1,19 @@
-import { Table, Tooltip } from '@mantine/core';
+import { Group, Table, Tooltip } from '@mantine/core';
 import { Fragment, useMemo, type ReactNode } from 'react';
 import { useGroupCellStyle } from './beatmap/utils/useGroupCellStyle';
 import { itemKey, type ComparisonValue } from '../../utils/inconsistencies';
 import AppTable from '../common/AppTable.tsx';
 import { getDifficultyColor } from '../common/DifficultyColor.ts';
+import { InfoIconTooltip } from '../common/InfoIconTooltip.tsx';
 import SectionCard from '../common/SectionCard.tsx';
 
 export interface ComparisonRow<T> {
   id: string;
   label: string;
+  /** CSS colour of the label; the table's own by default. */
+  labelColor?: string;
+  /** Short explanation in an info tooltip next to the label. */
+  info?: ReactNode;
   /** Heading over a run of rows, e.g. "Objects". */
   group?: string;
   /** What is compared between difficulties; null means the setting doesn't apply (N/A). */
@@ -107,8 +112,19 @@ export default function ComparisonTable<T extends { version: string; mode: strin
                 </Table.Tr>
               )}
               <Table.Tr>
-                <Table.Th scope="row" className="mv-table-sticky">
-                  {row.label}
+                <Table.Th
+                  scope="row"
+                  className="mv-table-sticky"
+                  style={row.labelColor ? { color: row.labelColor } : undefined}
+                >
+                  {row.info ? (
+                    <Group gap={4} wrap="nowrap">
+                      {row.label}
+                      <InfoIconTooltip label={row.info} iconSize={14} multiline maw={280} />
+                    </Group>
+                  ) : (
+                    row.label
+                  )}
                 </Table.Th>
                 {items.map((item) => {
                   const group = row.groupColours ? groupCell(item, row.id) : undefined;

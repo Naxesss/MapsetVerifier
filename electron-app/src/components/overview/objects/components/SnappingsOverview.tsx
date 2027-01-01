@@ -2,7 +2,11 @@ import { Badge, Stack, Text } from '@mantine/core';
 import { useMemo } from 'react';
 import { EdgeTimesPopover } from './EdgeTimesPopover.tsx';
 import ComparisonTable, { type ComparisonRow } from '../../ComparisonTable.tsx';
-import { buildRoundedEdgePartNameMap, getSnappingColumns } from '../timelineUtils.ts';
+import {
+  buildRoundedEdgePartNameMap,
+  getSnapLabelColor,
+  getSnappingColumns,
+} from '../timelineUtils.ts';
 import type { ObjectsOverviewDifficulty } from '../../../../Types';
 
 /**
@@ -65,6 +69,7 @@ export default function SnappingsOverview({ difficulties }: SnappingsOverviewPro
       {
         id: 'edges',
         label: 'Edges',
+        info: 'The points in time where an object starts, ends or reverses: circles, slider heads, reverses and tails, and the start and end of spinners and hold notes. Snaps are counted per edge, so one object can count more than once.',
         value: (d) => d.edgeCount,
         render: (d) => count(d.edgeCount),
       },
@@ -72,6 +77,7 @@ export default function SnappingsOverview({ difficulties }: SnappingsOverviewPro
         (column): ComparisonRow<ObjectsOverviewDifficulty> => ({
           id: `snap-${column.label}`,
           label: column.label,
+          labelColor: getSnapLabelColor(column.label),
           group: 'Snap divisors',
           value: (d) => snapTimes(d, column.label)?.count ?? 0,
           clickable: (d) => (snapTimes(d, column.label)?.edgeTimesMs?.length ?? 0) > 0,
@@ -98,6 +104,7 @@ export default function SnappingsOverview({ difficulties }: SnappingsOverviewPro
       {
         id: 'unsnapped',
         label: 'Unsnapped',
+        labelColor: getSnapLabelColor('Unsnapped'),
         value: (d) => d.unsnappedCount,
         clickable: (d) => (d.unsnappedEdgeTimesMs?.length ?? 0) > 0,
         render: (d) => {
