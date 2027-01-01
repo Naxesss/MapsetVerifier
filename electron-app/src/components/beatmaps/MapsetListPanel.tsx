@@ -234,7 +234,7 @@ export default function MapsetListPanel({
                 <Divider my="sm" />
               </Collapse>
               {!firstPageLoaded &&
-                Array.from({ length: 6 }).map((_, i) => <PlaceholderBeatmapCard key={i} />)}
+                Array.from({ length: PAGE_SIZE }).map((_, i) => <PlaceholderBeatmapCard key={i} />)}
               {beatmaps.map((beatmap, index) => renderCard(beatmap, index))}
               <div ref={sentinelRef} style={{ height: 1 }} />
               {showNextPagePlaceholder && <PlaceholderBeatmapCard />}
