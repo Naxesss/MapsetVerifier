@@ -1,7 +1,12 @@
+using System.Runtime.CompilerServices;
 using osu.Game.Beatmaps;
 using osu.Game.IO;
+using osu.Game.Rulesets.Catch;
 using osu.Game.Rulesets.Difficulty;
+using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Osu;
+using osu.Game.Rulesets.Taiko;
 using Beatmap = MapsetVerifier.Parser.Objects.Beatmap;
 
 namespace MapsetVerifier.Parser.Difficulty;
@@ -12,6 +17,25 @@ public class LocalDifficultyCalculator
     // Pass a cancelable token we never fire so long maps can finish.
     private static readonly CancellationToken UncancelledToken =
         new CancellationTokenSource().Token;
+
+    /// <summary>
+    ///     osu! lists the available rulesets once, when it first decodes a beatmap, from the assemblies that are loaded
+    ///     by then or that lie next to the program. The published server is a single file, so a ruleset that isn't
+    ///     loaded yet would be missing until a restart, leaving its star ratings at 0 or calculated as osu!.
+    /// </summary>
+    static LocalDifficultyCalculator()
+    {
+        Type[] rulesets =
+        [
+            typeof(OsuRuleset),
+            typeof(TaikoRuleset),
+            typeof(CatchRuleset),
+            typeof(ManiaRuleset),
+        ];
+
+        foreach (var ruleset in rulesets)
+            RuntimeHelpers.RunModuleConstructor(ruleset.Module.ModuleHandle);
+    }
 
     public DifficultyAttributes CalculateAttributes(Beatmap mvBeatmap) =>
         CreateCalculator(mvBeatmap).Calculate(Array.Empty<Mod>(), UncancelledToken);
