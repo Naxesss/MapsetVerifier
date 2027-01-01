@@ -614,14 +614,17 @@ export function getAdjacentTimingSnapTickBySteps(
 
 /** Beat snap colors aligned with osu! editor / timeline tick grid. */
 export const SNAP_DIVISOR_COLORS: Partial<Record<number, string>> = {
-  1: 'rgb(255,255,255)',
-  2: 'rgb(255,120,100)',
-  3: 'rgb(255,100,225)',
-  4: 'rgb(120,175,255)',
-  6: 'rgb(200,150,255)',
-  8: 'rgb(255,225,100)',
-  12: 'rgb(125,135,150)',
-  16: 'rgb(125,135,150)',
+  1: '#ffffff',
+  2: '#ff7864',
+  3: '#ff64e1',
+  4: '#78afff',
+  5: '#2dd4bf',
+  6: '#c896ff',
+  7: '#4ac52c',
+  8: '#ffe164',
+  9: '#b3d944',
+  12: '#df842a',
+  16: '#96c8ff',
 };
 
 export function getSnapLabelColor(snapLabel: string) {
