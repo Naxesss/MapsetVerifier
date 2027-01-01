@@ -89,15 +89,13 @@ namespace MapsetVerifier.Checks.AllModes.General.Resources
                         beatmap.Sprites.Count > 0
                             ? beatmap.Sprites.Select(sprite => sprite.path)
                             : [],
+                    Common.ReadImage,
                     tagFile =>
                     {
                         // Executes for each non-faulty sprite file used in one of the beatmaps in the set.
                         var issues = new List<Issue>();
 
-                        if (
-                            tagFile.file.Properties.PhotoWidth * tagFile.file.Properties.PhotoHeight
-                            > 17000000
-                        )
+                        if (tagFile.file!.Width * tagFile.file.Height > 17000000)
                             issues.Add(
                                 new Issue(GetTemplate("Resolution"), null, tagFile.templateArgs[0])
                             );
@@ -117,14 +115,12 @@ namespace MapsetVerifier.Checks.AllModes.General.Resources
                         beatmap.Animations.Count > 0
                             ? beatmap.Animations.SelectMany(animation => animation.framePaths)
                             : [],
+                    Common.ReadImage,
                     tagFile =>
                     {
                         var issues = new List<Issue>();
 
-                        if (
-                            tagFile.file.Properties.PhotoWidth * tagFile.file.Properties.PhotoHeight
-                            > 17000000
-                        )
+                        if (tagFile.file!.Width * tagFile.file.Height > 17000000)
                             issues.Add(
                                 new Issue(
                                     GetTemplate("Resolution Animation Frame"),
@@ -145,14 +141,12 @@ namespace MapsetVerifier.Checks.AllModes.General.Resources
                     beatmapSet,
                     osb => osb.sprites.Count > 0 ? osb.sprites.Select(sprite => sprite.path) : [],
                     GetTemplate,
+                    Common.ReadImage,
                     tagFile =>
                     {
                         var issues = new List<Issue>();
 
-                        if (
-                            tagFile.file.Properties.PhotoWidth * tagFile.file.Properties.PhotoHeight
-                            > 17000000
-                        )
+                        if (tagFile.file!.Width * tagFile.file.Height > 17000000)
                             issues.Add(
                                 new Issue(GetTemplate("Resolution"), null, tagFile.templateArgs[0])
                             );
@@ -171,14 +165,12 @@ namespace MapsetVerifier.Checks.AllModes.General.Resources
                             ? osb.animations.SelectMany(animation => animation.framePaths)
                             : [],
                     GetTemplate,
+                    Common.ReadImage,
                     tagFile =>
                     {
                         var issues = new List<Issue>();
 
-                        if (
-                            tagFile.file.Properties.PhotoWidth * tagFile.file.Properties.PhotoHeight
-                            > 17000000
-                        )
+                        if (tagFile.file!.Width * tagFile.file.Height > 17000000)
                             issues.Add(
                                 new Issue(
                                     GetTemplate("Resolution Animation Frame"),

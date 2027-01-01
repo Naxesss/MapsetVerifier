@@ -3,7 +3,6 @@ using MapsetVerifier.Framework.Objects.Resources;
 using MapsetVerifier.Parser.Objects;
 using MapsetVerifier.Parser.Statics;
 using Serilog;
-using File = TagLib.File;
 
 namespace MapsetVerifier.Checks
 {
@@ -61,10 +60,11 @@ namespace MapsetVerifier.Checks
             BeatmapSet beatmapSet,
             Func<String, IssueTemplate> getTemplate,
             Func<Beatmap, IEnumerable<string?>> beatmapFunc,
+            Func<string, MediaFile?> readFunc,
             Func<TagFile, List<Issue>> successFunc
         )
         {
-            var tagFiles = GetTagOsuFiles(beatmapSet, beatmapFunc);
+            var tagFiles = GetTagOsuFiles(beatmapSet, beatmapFunc, readFunc);
 
             foreach (var tagFile in tagFiles)
             {
@@ -88,10 +88,11 @@ namespace MapsetVerifier.Checks
             BeatmapSet beatmapSet,
             Func<Osb, IEnumerable<string?>> osbFunc,
             Func<string, IssueTemplate> templateFunc,
+            Func<string, MediaFile?> readFunc,
             Func<TagFile, List<Issue>> successFunc
         )
         {
-            var tagFiles = GetTagOsbFiles(beatmapSet, osbFunc);
+            var tagFiles = GetTagOsbFiles(beatmapSet, osbFunc, readFunc);
 
             foreach (var tagFile in tagFiles)
                 if (tagFile.file == null)
@@ -114,9 +115,27 @@ namespace MapsetVerifier.Checks
                 }
         }
 
+        /// <summary> Reads an image the same way as the overview does. Returns null if it can't be read. </summary>
+        public static MediaFile? ReadImage(string filePath) =>
+            ImageSize.Read(filePath) is { } size
+                ? new MediaFile(filePath, size.Width, size.Height, false)
+                : null;
+
+        /// <summary> Reads a video the same way as the overview does. Returns null if it can't be read. </summary>
+        public static MediaFile? ReadVideo(string filePath)
+        {
+            var metadata = VideoMetadataReader.Read(filePath);
+            var hasPicture = metadata is { Width: > 0, Height: > 0 };
+
+            return hasPicture || metadata.HasAudioTrack
+                ? new MediaFile(filePath, metadata.Width, metadata.Height, metadata.HasAudioTrack)
+                : null;
+        }
+
         private static IEnumerable<TagFile> GetTagOsuFiles(
             BeatmapSet beatmapSet,
-            Func<Beatmap, IEnumerable<string?>> beatmapFunc
+            Func<Beatmap, IEnumerable<string?>> beatmapFunc,
+            Func<string, MediaFile?> readFunc
         )
         {
             var fileNames = new List<string>();
@@ -130,18 +149,19 @@ namespace MapsetVerifier.Checks
                         fileNames.Add(fileName);
             }
 
-            return GetTagFiles(beatmapSet, fileNames);
+            return GetTagFiles(beatmapSet, fileNames, readFunc);
         }
 
         private static IEnumerable<TagFile> GetTagOsbFiles(
             BeatmapSet beatmapSet,
-            Func<Osb, IEnumerable<string?>> osbFunc
+            Func<Osb, IEnumerable<string?>> osbFunc,
+            Func<string, MediaFile?> readFunc
         )
         {
             var fileNames = new List<string>();
 
             if (beatmapSet.Osb == null)
-                return GetTagFiles(beatmapSet, fileNames);
+                return GetTagFiles(beatmapSet, fileNames, readFunc);
 
             var fileNameList = osbFunc(beatmapSet.Osb);
 
@@ -149,17 +169,18 @@ namespace MapsetVerifier.Checks
                 if (fileName != null && !fileNames.Contains(fileName))
                     fileNames.Add(fileName);
 
-            return GetTagFiles(beatmapSet, fileNames);
+            return GetTagFiles(beatmapSet, fileNames, readFunc);
         }
 
         private static IEnumerable<TagFile> GetTagFiles(
             BeatmapSet beatmapSet,
-            List<string> fileNames
+            List<string> fileNames,
+            Func<string, MediaFile?> readFunc
         )
         {
             foreach (var fileName in fileNames)
             {
-                File? file = null;
+                MediaFile? file = null;
                 var errorTemplate = "";
                 var arguments = new List<object> { fileName };
 
@@ -187,11 +208,11 @@ namespace MapsetVerifier.Checks
                     {
                         try
                         {
-                            file = new FileAbstraction(files[0]).GetTagFile();
+                            file = readFunc(files[0]);
                         }
                         catch (Exception exception)
                         {
-                            Log.Error(exception, "Could not find tag file");
+                            Log.Error(exception, "Could not read file {FilePath}", files[0]);
                             errorTemplate = "Exception";
                         }
 
@@ -202,7 +223,7 @@ namespace MapsetVerifier.Checks
                         errorTemplate = "Missing";
                 }
 
-                yield return new TagFile(file!, errorTemplate, arguments.ToArray());
+                yield return new TagFile(file, errorTemplate, arguments.ToArray());
             }
         }
 
@@ -297,9 +318,13 @@ namespace MapsetVerifier.Checks
             return mean <= commonUsageThreshold;
         }
 
-        public readonly struct TagFile(File file, string templateName, object[] templateArgs)
+        /// <summary> What checks need to know about an image or video. The size is 0 for sound alone. </summary>
+        public sealed record MediaFile(string Path, int Width, int Height, bool HasAudioTrack);
+
+        public readonly struct TagFile(MediaFile? file, string templateName, object[] templateArgs)
         {
-            public readonly File file = file;
+            /// <summary> Null if the file is missing or can't be read, see the template name for which. </summary>
+            public readonly MediaFile? file = file;
             public readonly string templateName = templateName;
             public readonly object[] templateArgs = templateArgs;
         }

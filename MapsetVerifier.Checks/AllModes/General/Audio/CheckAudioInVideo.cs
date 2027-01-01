@@ -3,7 +3,6 @@ using MapsetVerifier.Framework.Objects.Attributes;
 using MapsetVerifier.Framework.Objects.Metadata;
 using MapsetVerifier.Parser.Objects;
 using MapsetVerifier.RankingCriteria;
-using TagLib;
 
 namespace MapsetVerifier.Checks.AllModes.General.Audio
 {
@@ -76,15 +75,13 @@ namespace MapsetVerifier.Checks.AllModes.General.Audio
                 GetTemplate,
                 beatmap =>
                     beatmap.Videos.Count > 0 ? beatmap.Videos.Select(video => video.path) : [],
+                Common.ReadVideo,
                 tagFile =>
                 {
                     // Executes for each non-faulty video file used in one of the beatmaps in the set.
                     var issues = new List<Issue>();
 
-                    if (
-                        tagFile.file.Properties.MediaTypes.HasFlag(MediaTypes.Video)
-                        && tagFile.file.Properties.AudioChannels > 0
-                    )
+                    if (tagFile.file is { Width: > 0, HasAudioTrack: true })
                         issues.Add(new Issue(GetTemplate("Audio"), null, tagFile.templateArgs[0]));
 
                     return issues;

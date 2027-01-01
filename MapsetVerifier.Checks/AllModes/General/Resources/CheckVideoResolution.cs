@@ -85,22 +85,22 @@ namespace MapsetVerifier.Checks.AllModes.General.Resources
                 GetTemplate,
                 beatmap =>
                     beatmap.Videos.Count > 0 ? beatmap.Videos.Select(video => video.path) : [],
+                Common.ReadVideo,
                 tagFile =>
                 {
                     // Executes for each non-faulty video file used in one of the beatmaps in the set.
                     var issues = new List<Issue>();
 
-                    if (
-                        tagFile.file.Properties.VideoWidth > 1280
-                        || tagFile.file.Properties.VideoHeight > 720
-                    )
+                    var video = tagFile.file!;
+
+                    if (video.Width > 1280 || video.Height > 720)
                         issues.Add(
                             new Issue(
                                 GetTemplate("Resolution"),
                                 null,
                                 tagFile.templateArgs[0],
-                                tagFile.file.Properties.VideoWidth,
-                                tagFile.file.Properties.VideoHeight
+                                video.Width,
+                                video.Height
                             )
                         );
 

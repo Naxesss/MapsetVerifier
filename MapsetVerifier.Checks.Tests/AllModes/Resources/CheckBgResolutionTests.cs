@@ -51,6 +51,17 @@ public class CheckBgResolutionTests
         Assert.Contains("2.5", issue.message);
     }
 
+    [Theory]
+    [InlineData("bg.png")]
+    [InlineData("bg.jpg")]
+    public void BitmapNamedOtherwise_IsStillChecked(string background)
+    {
+        var issue = Assert.Single(Run(background, TestMedia.Bmp(64, 32)));
+
+        Assert.Equal(Issue.Level.Warning, issue.level);
+        Assert.Contains("(64 x 32)", issue.message);
+    }
+
     [Fact]
     public void BrokenImage_CouldNotBeChecked()
     {

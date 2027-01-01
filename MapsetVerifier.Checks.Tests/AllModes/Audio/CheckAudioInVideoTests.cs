@@ -57,6 +57,17 @@ public class CheckAudioInVideoTests
     }
 
     [Theory]
+    [InlineData("a.avi")]
+    [InlineData("a.flv")]
+    public void Mp4NamedOtherwise_IsStillChecked(string path)
+    {
+        var issue = Run(path, TestMedia.Mp4("avc1", sound: true));
+
+        Assert.Equal(Issue.Level.Problem, issue.level);
+        Assert.Equal($"\"{path}\"", issue.message);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void VideoWithSound_IsAProblem(bool sound)

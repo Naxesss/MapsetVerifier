@@ -30,6 +30,29 @@ internal static class TestMedia
         return stream.ToArray();
     }
 
+    /// <summary> A black 24 bit bitmap. </summary>
+    public static byte[] Bmp(int width, int height)
+    {
+        var dataSize = (width * 3 + 3) / 4 * 4 * height;
+
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("BM"u8);
+        writer.Write(54 + dataSize);
+        writer.Write(0);
+        writer.Write(54);
+        writer.Write(40);
+        writer.Write(width);
+        writer.Write(height);
+        writer.Write((short)1);
+        writer.Write((short)24);
+        writer.Write(0);
+        writer.Write(dataSize);
+        writer.Write(new byte[16 + dataSize]);
+
+        return stream.ToArray();
+    }
+
     private static void Chunk(Stream stream, ReadOnlySpan<byte> type, byte[] data)
     {
         var number = new byte[4];
@@ -105,7 +128,7 @@ internal static class TestMedia
     }
 
     /// <summary> An mp4 of nothing but headers, with video of the given codec and optionally sound. </summary>
-    public static byte[] Mp4(string codec, bool sound = false)
+    public static byte[] Mp4(string codec, bool sound = false, int width = 1280, int height = 720)
     {
         byte[] Box(string type, params byte[][] parts)
         {
@@ -129,7 +152,17 @@ internal static class TestMedia
                             Box(
                                 "stsd",
                                 [0, 0, 0, 0, 0, 0, 0, 1],
-                                Box(format, new byte[24], [5, 0, 2, 208], new byte[50])
+                                Box(
+                                    format,
+                                    new byte[24],
+                                    [
+                                        (byte)(width >> 8),
+                                        (byte)width,
+                                        (byte)(height >> 8),
+                                        (byte)height,
+                                    ],
+                                    new byte[50]
+                                )
                             )
                         )
                     )

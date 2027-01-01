@@ -33,6 +33,41 @@ public sealed class ImageSizeTests : IDisposable
         File.Delete(path);
     }
 
+    [Theory]
+    [InlineData("a.bmp")]
+    [InlineData("a.png")]
+    [InlineData("a.jpg")]
+    public void Size_OfABitmap_IsReadWhateverItsExtension(string name)
+    {
+        // A 1x1 bitmap.
+        var bitmap = Convert.FromBase64String(
+            "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        );
+        var path = Write(name, bitmap);
+
+        Assert.Equal(new System.Drawing.Size(1, 1), ImageSize.Read(path));
+        // And the file is free again.
+        File.Delete(path);
+    }
+
+    [Fact]
+    public void Size_OfAnImageWithABrokenTag_IsRead()
+    {
+        // A 1x1 PNG, with XMP metadata that isn't XML right after its header.
+        var png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        );
+        byte[] tag = [.. "XML:com.adobe.xmp"u8, 0, 0, 0, 0, 0, .. "broken"u8];
+        byte[] chunk = [0, 0, 0, (byte)tag.Length, .. "iTXt"u8, .. tag, 0, 0, 0, 0];
+        var path = Write("a.png", [.. png[..33], .. chunk, .. png[33..]]);
+
+        var abstraction = new FileAbstraction(path);
+        using (abstraction.ReadStream)
+            Assert.Null(abstraction.GetTagFile());
+
+        Assert.Equal(new System.Drawing.Size(1, 1), ImageSize.Read(path));
+    }
+
     [Fact]
     public void Size_OfWhatIsNoImage_IsUnknown()
     {
