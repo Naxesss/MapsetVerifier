@@ -207,8 +207,8 @@ public sealed class BeatmapServiceLibraryTests : IDisposable
         Assert.True(result.Success);
         Assert.Equal(mime, result.MimeType);
         using var decoded = SKBitmap.Decode(thumbnail!);
-        Assert.Equal(315, decoded.Width);
-        Assert.Equal(126, decoded.Height);
+        Assert.Equal(630, decoded.Width);
+        Assert.Equal(252, decoded.Height);
     }
 
     [Theory]

@@ -1,5 +1,8 @@
 import { BACKEND_BASE_URL } from '../Constants.ts';
 
+/** Same as ThumbnailHeight in BeatmapImageProcessing.cs. Only in URLs so a new height skips the cache. */
+const THUMBNAIL_HEIGHT = '252';
+
 export function buildBeatmapFolderPath(songFolder?: string, folder?: string): string | undefined {
   if (!songFolder || !folder) {
     if (folder && /^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(folder)) {
@@ -31,6 +34,7 @@ export function buildBeatmapImageUrl(
   const params = new URLSearchParams();
   params.set('folder', folder);
   if (options?.original) params.set('original', 'true');
+  else params.set('thumb', THUMBNAIL_HEIGHT);
   if (options?.songFolder) params.set('songsFolder', options.songFolder);
   return `${BACKEND_BASE_URL}/beatmap/image?${params.toString()}`;
 }
@@ -58,6 +62,7 @@ export function buildLazerBeatmapImageUrl(
   const params = new URLSearchParams();
   params.set('id', beatmapSetId);
   if (options?.original) params.set('original', 'true');
+  else params.set('thumb', THUMBNAIL_HEIGHT);
   if (options?.lazerDataDir) params.set('lazerDataDir', options.lazerDataDir);
   return `${BACKEND_BASE_URL}/beatmap/lazer/image?${params.toString()}`;
 }
@@ -78,9 +83,9 @@ export function resolveLazerBeatmapImageUrl(
             ? beatmap.backgroundPath
             : `/${beatmap.backgroundPath}`
         }`;
-    if (!lazerDataDir) return absolute;
     const url = new URL(absolute);
-    url.searchParams.set('lazerDataDir', lazerDataDir);
+    url.searchParams.set('thumb', THUMBNAIL_HEIGHT);
+    if (lazerDataDir) url.searchParams.set('lazerDataDir', lazerDataDir);
     return url.toString();
   }
 

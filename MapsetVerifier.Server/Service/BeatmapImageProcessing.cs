@@ -11,7 +11,11 @@ namespace MapsetVerifier.Server.Service;
 /// </summary>
 public static class BeatmapImageProcessing
 {
-    private const int ThumbnailHeight = 126;
+    /// <summary>
+    /// Twice what a beatmap list card needs, so it stays sharp on scaled displays. Keep
+    /// <c>THUMBNAIL_HEIGHT</c> in buildBeatmapFolderPath.ts the same, so cached thumbnails are replaced.
+    /// </summary>
+    private const int ThumbnailHeight = 252;
 
     public static bool IsSupportedImageFile(string filePath) =>
         ImageFileFormat.FromExtension(filePath)
